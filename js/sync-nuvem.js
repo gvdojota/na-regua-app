@@ -104,6 +104,7 @@
       .filter((c) => c && temUidFirebase(c))
       .map((c) => ({
         ...c,
+        perfil: String(c.perfil || 'cliente').trim().toLowerCase(),
         firebaseUid: String(c.firebaseUid || c.id || '').trim(),
         syncFirebase: true
       }));
@@ -204,7 +205,7 @@
       const contas = JSON.parse(contasRaw || '[]');
       if (!Array.isArray(contas)) return;
       const lojasPublicas = contas
-        .filter((c) => c && c.perfil === 'barbeiro' && temUidFirebase(c))
+        .filter((c) => c && String(c.perfil || '').toLowerCase() === 'barbeiro' && temUidFirebase(c))
         .map((c) => ({
           id: String(c.barbeiroId || c.usuario || c.id || '').trim().toLowerCase(),
           nome: c.barbearia || c.nome || c.usuario || 'Barbearia',

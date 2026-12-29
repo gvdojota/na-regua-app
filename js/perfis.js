@@ -1,8 +1,14 @@
 (function () {
-  const { chaves, perfisValidos, eventoPerfil } = window.NaReguaConfig;
+  const cfg = window.NaReguaConfig || {};
+  const chaves = cfg.chaves || { perfilAtivo: 'naregua_perfil_ativo_v2' };
+  const perfisValidos = Array.isArray(cfg.perfisValidos)
+    ? cfg.perfisValidos
+    : ['cliente', 'barbeiro', 'admin'];
+  const eventoPerfil = cfg.eventoPerfil || 'naregua:perfil-alterado';
 
   function normalizarPerfil(valor) {
-    return perfisValidos.includes(valor) ? valor : 'cliente';
+    const limpo = String(valor || '').trim().toLowerCase();
+    return perfisValidos.includes(limpo) ? limpo : 'cliente';
   }
 
   function obterPerfil() {
@@ -25,9 +31,7 @@
       document.body.classList.add(`modo-${perfil}`);
     }
 
-    document.dispatchEvent(
-      new CustomEvent(eventoPerfil, { detail: { perfil } })
-    );
+    document.dispatchEvent(new CustomEvent(eventoPerfil, { detail: { perfil } }));
     return perfil;
   }
 

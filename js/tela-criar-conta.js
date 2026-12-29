@@ -186,9 +186,13 @@
   }
 
   async function verificarStatusPix(pagamentoId) {
-    const resp = await fetch(`${PIX_STATUS_URL}?id=${encodeURIComponent(pagamentoId)}`);
-    if (!resp.ok) return null;
-    return resp.json().catch(() => null);
+    try {
+      const resp = await fetch(`${PIX_STATUS_URL}?id=${encodeURIComponent(pagamentoId)}`);
+      if (!resp.ok) return null;
+      return await resp.json().catch(() => null);
+    } catch (_) {
+      return null;
+    }
   }
 
   function liberarContaComoBarbeiro({ nome, usuario, barbearia, zap, indicacao, solicitacaoId }) {
@@ -218,7 +222,7 @@
             perfil: 'barbeiro',
             barbeiroId: normalizar(sessao.barbeiroId || usuario),
             barbearia
-          });
+          }, { exigirIdAoEntrar: false });
         }
       }
     } catch (_) {}
@@ -320,13 +324,19 @@
         });
 
         if (dados.id) {
+          let falhasConsecutivas = 0;
           intervaloVerificacao = setInterval(async () => {
             if (tokenAtual !== geracaoPixAtivaToken || sessaoEhAdmin()) {
               pararVerificacao();
               return;
             }
             const st = await verificarStatusPix(dados.id);
-            if (!st) return;
+            if (!st) {
+              falhasConsecutivas += 1;
+              if (falhasConsecutivas >= 15) pararVerificacao();
+              return;
+            }
+            falhasConsecutivas = 0;
 
             if (st.status === 'approved') {
               pararVerificacao();
@@ -572,16 +582,22 @@
             return;
           }
 
-          abrirModalPixCadastroBarbeiro({
-            nome,
-            usuario,
-            barbearia,
-            zap,
-            email,
-            cpf,
-            indicacao,
-            solicitacaoId
-          });
+          const payloadPix = { nome, usuario, barbearia, zap, email, cpf, indicacao, solicitacaoId };
+          const temAuthFirebase = Boolean(window.NaReguaCorpoDados?.obterAuthFirebase?.());
+
+          if (!temAuthFirebase) {
+            abrirModalPixCadastroBarbeiro(payloadPix);
+            return;
+          }
+
+          const aoCriarSucesso = () => {
+            document.removeEventListener('naregua:cadastro-sucesso', aoCriarSucesso);
+            abrirModalPixCadastroBarbeiro(payloadPix);
+          };
+          document.addEventListener('naregua:cadastro-sucesso', aoCriarSucesso, { once: true });
+          setTimeout(() => {
+            document.removeEventListener('naregua:cadastro-sucesso', aoCriarSucesso);
+          }, 8000);
         },
         true
       );

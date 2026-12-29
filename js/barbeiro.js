@@ -36,6 +36,7 @@
   let indiceEditandoCorte = null;
   let filtroPgtoHist = 'todos';
   let travaAcao = false;
+  let filaHistBarb = Promise.resolve();
 
   function lerJson(chave, fallback) {
     if (window.NaReguaDB?.lerCacheLocal) {
@@ -59,8 +60,22 @@
     } catch (_) {}
   }
 
+  function atualizarHistoricoBarbSeguro(mutador) {
+    filaHistBarb = filaHistBarb.then(() => {
+      const atual = lerJson(CHAVE_HISTORICO, []);
+      const base = Array.isArray(atual) ? atual : [];
+      const proximo = mutador(base);
+      salvarJson(CHAVE_HISTORICO, (Array.isArray(proximo) ? proximo : base).slice(0, 300));
+    });
+    return filaHistBarb;
+  }
+
   function normId(v) {
-    return String(v || 'barb-1').trim().toLowerCase() || 'barb-1';
+    return String(v || '').trim().toLowerCase().replace(/^@+/, '');
+  }
+
+  function resolverIdBarbeiroSessao(sessao) {
+    return normId(sessao?.barbeiroId || sessao?.id || sessao?.usuario) || 'barb-1';
   }
 
   function escaparHtml(str) {
@@ -92,7 +107,7 @@
   }
 
   function obterEstadoPausa(barbeiroId) {
-    const id = normId(barbeiroId);
+    const id = normId(barbeiroId) || 'barb-1';
     const mapa = lerJson(CHAVE_PAUSA_BARB, {});
     const salvo = mapa[id];
     if (salvo && typeof salvo === 'object') {
@@ -112,7 +127,7 @@
   }
 
   function salvarEstadoPausa(barbeiroId, novoEstado) {
-    const id = normId(barbeiroId);
+    const id = normId(barbeiroId) || 'barb-1';
     const mapa = lerJson(CHAVE_PAUSA_BARB, {});
     const atual = obterEstadoPausa(id);
     mapa[id] = { ...atual, ...novoEstado };
@@ -166,15 +181,17 @@
 
   function sincronizarFilaComTv(listaSegura) {
     const db = window.NaReguaSync?.db || window.firebase?.firestore?.();
-    if (!db) return;
+    const authUser = window.NaReguaSync?.auth?.currentUser || window.firebase?.auth?.()?.currentUser;
+    if (!db || !authUser) return;
 
     const sessao = window.NaReguaCorpo?.obterSessao?.();
-    const idAtivo = sessao?.barbeiroId || sessao?.id || null;
+    const idAtivo = sessao ? resolverIdBarbeiroSessao(sessao) : '';
 
     const idsParaAtualizar = new Set();
-    if (idAtivo) idsParaAtualizar.add(normId(idAtivo));
+    if (idAtivo) idsParaAtualizar.add(idAtivo);
     listaSegura.forEach((item) => {
-      if (item && item.barbeiroId) idsParaAtualizar.add(normId(item.barbeiroId));
+      const bid = normId(item?.barbeiroId);
+      if (bid) idsParaAtualizar.add(bid);
     });
 
     idsParaAtualizar.forEach((barbeiroId) => {
@@ -309,7 +326,7 @@
   }
 
   function obterServicosCortes(barbeiroId = 'barb-1') {
-    const id = normId(barbeiroId);
+    const id = normId(barbeiroId) || 'barb-1';
     const salvo = lerJson(CHAVE_BONUS_CORTES, null);
 
     if (salvo && !Array.isArray(salvo) && typeof salvo === 'object') {
@@ -331,7 +348,7 @@
   }
 
   function salvarServicosCortes(lista, barbeiroId = 'barb-1') {
-    const id = normId(barbeiroId);
+    const id = normId(barbeiroId) || 'barb-1';
     const normalizada = (Array.isArray(lista) ? lista : []).map((c, i) => normalizarCorte(c, i));
     const salvo = lerJson(CHAVE_BONUS_CORTES, null);
     const mapa =
@@ -352,25 +369,25 @@
 
   function obterPromocoesBarbeiro(barbeiroId) {
     const mapa = lerJson(CHAVE_PROMOCOES_BARB, {});
-    const itens = mapa[normId(barbeiroId)];
+    const itens = mapa[normId(barbeiroId) || 'barb-1'];
     return Array.isArray(itens) ? itens : [];
   }
 
   function salvarPromocoesBarbeiro(barbeiroId, itens) {
     const mapa = lerJson(CHAVE_PROMOCOES_BARB, {});
-    mapa[normId(barbeiroId)] = itens;
+    mapa[normId(barbeiroId) || 'barb-1'] = itens;
     salvarJson(CHAVE_PROMOCOES_BARB, mapa);
   }
 
   function obterPromocoesClientes(barbeiroId) {
     const mapa = lerJson(CHAVE_PROMO_CLIENTES, {});
-    const itens = mapa[normId(barbeiroId)];
+    const itens = mapa[normId(barbeiroId) || 'barb-1'];
     return Array.isArray(itens) ? itens : [];
   }
 
   function salvarPromocoesClientes(barbeiroId, itens) {
     const mapa = lerJson(CHAVE_PROMO_CLIENTES, {});
-    mapa[normId(barbeiroId)] = itens;
+    mapa[normId(barbeiroId) || 'barb-1'] = itens;
     salvarJson(CHAVE_PROMO_CLIENTES, mapa);
   }
 
@@ -414,7 +431,10 @@
   function obterInfoPlanoBarbeiro(barbeiroId) {
     const contas = window.NaReguaCorpo?.lerContas?.() || [];
     const conta = contas.find(
-      (c) => c && c.perfil === 'barbeiro' && normId(c.barbeiroId || c.id) === normId(barbeiroId)
+      (c) =>
+        c &&
+        String(c.perfil || '').trim().toLowerCase() === 'barbeiro' &&
+        normId(c.barbeiroId || c.id) === normId(barbeiroId)
     );
     const agora = Date.now();
     const expiraEm = Number(conta?.expiraEm) || agora + DIAS_VALIDADE * MS_DIA;
@@ -447,8 +467,8 @@
     return { label: 'Pendente', bg: 'rgba(250, 204, 21, 0.16)', color: '#facc15', border: 'rgba(250, 204, 21, 0.45)' };
   }
 
-  function registrarConclusao(barbeiroId, promocoes, promosCliente, statusPagamento) {
-    const id = normId(barbeiroId);
+  async function registrarConclusao(barbeiroId, promocoes, promosCliente, statusPagamento) {
+    const id = normId(barbeiroId) || 'barb-1';
     const filaCompleta = lerFila();
     const idx = filaCompleta.findIndex((i) => normId(i.barbeiroId) === id);
     if (idx === -1) return;
@@ -468,21 +488,23 @@
 
     const planoCli = window.NaReguaFinanceiro?.buscarPlanoPorCliente?.(id, removido.nome, removido.cpf);
 
-    const hist = lerJson(CHAVE_HISTORICO, []);
-    hist.unshift({
-      id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      barbeiroId: id,
-      clienteId: removido.clienteId,
-      clienteNome: removido.nome,
-      clienteCpf: removido.cpf || '',
-      servicoNome: removido.servicoNome || 'Corte na régua',
-      preco: calc.preco,
-      descontoPct: calc.descontoPct,
-      tipoPlano: planoCli ? 'mensal' : 'avulso',
-      concluidoEm: Date.now(),
-      statusPagamento: statusPagamento || 'pendente'
-    });
-    salvarJson(CHAVE_HISTORICO, hist.slice(0, 300));
+    await atualizarHistoricoBarbSeguro((hist) => [
+      {
+        id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        barbeiroId: id,
+        clienteId: removido.clienteId,
+        clienteNome: removido.nome,
+        clienteCpf: removido.cpf || '',
+        servicoNome: removido.servicoNome || 'Corte na régua',
+        preco: calc.preco,
+        descontoPct: calc.descontoPct,
+        tipoPlano: planoCli ? 'mensal' : 'avulso',
+        concluidoEm: Date.now(),
+        statusPagamento: statusPagamento || 'pendente'
+      },
+      ...hist
+    ]);
+
     renderizarBarbeiro();
     mostrarToast(`Atendimento de ${removido.nome} concluído!`);
   }
@@ -545,10 +567,10 @@
     });
 
     backdrop.querySelectorAll('[data-fin-status]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const st = btn.dataset.finStatus || 'pendente';
         fechar();
-        registrarConclusao(barbeiroId, promocoes, promosCliente, st);
+        await registrarConclusao(barbeiroId, promocoes, promosCliente, st);
       });
     });
   }
@@ -716,7 +738,7 @@
   }
 
   function renderizarRelatorio(historico, barbeiroId, aberta) {
-    const id = normId(barbeiroId);
+    const id = normId(barbeiroId) || 'barb-1';
     const doBarbeiro = historico.filter((h) => normId(h.barbeiroId) === id);
     const qtdPlanos = window.NaReguaFinanceiro?.obterClientesPlanos?.(id)?.length || 0;
 
@@ -780,9 +802,9 @@
                         </div>
                       </div>
                       <div class="nrb-fila-acoes">
-                        <button type="button" class="btn-acao-sm" data-set-pag="${hId}" data-status="pago" style="background:rgba(22,163,74,0.18);color:#4ade80;border:1px solid rgba(74,222,128,0.45);">Pago</button>
-                        <button type="button" class="btn-acao-sm" data-set-pag="${hId}" data-status="pendente" style="background:rgba(250,204,21,0.16);color:#facc15;border:1px solid rgba(250,204,21,0.45);">Pendente</button>
-                        <button type="button" class="btn-acao-sm" data-set-pag="${hId}" data-status="nao_pago" style="background:rgba(239,68,68,0.18);color:#f87171;border:1px solid rgba(248,113,113,0.45);">Não pago</button>
+                        <button type="button" class="btn-acao-sm" data-set-pag="${escaparHtml(hId)}" data-status="pago" style="background:rgba(22,163,74,0.18);color:#4ade80;border:1px solid rgba(74,222,128,0.45);">Pago</button>
+                        <button type="button" class="btn-acao-sm" data-set-pag="${escaparHtml(hId)}" data-status="pendente" style="background:rgba(250,204,21,0.16);color:#facc15;border:1px solid rgba(250,204,21,0.45);">Pendente</button>
+                        <button type="button" class="btn-acao-sm" data-set-pag="${escaparHtml(hId)}" data-status="nao_pago" style="background:rgba(239,68,68,0.18);color:#f87171;border:1px solid rgba(248,113,113,0.45);">Não pago</button>
                       </div>
                     </div>
                   `;
@@ -804,7 +826,7 @@
   }
 
   function renderizarGestao(barbeiroId, promocoes, promosCliente, aberta) {
-    const id = normId(barbeiroId);
+    const id = normId(barbeiroId) || 'barb-1';
     const plano = obterInfoPlanoBarbeiro(id);
     const pausaState = obterEstadoPausa(id);
 
@@ -875,7 +897,7 @@
                     <div class="nrb-fila-row" style="border-color:rgba(74,222,128,0.45);">
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                         <strong>${escaparHtml(p.cliente)}</strong>
-                        <button type="button" class="btn-acao-sm btn-remover" data-rm-promo-cli="${p.id}">Remover</button>
+                        <button type="button" class="btn-acao-sm btn-remover" data-rm-promo-cli="${escaparHtml(p.id)}">Remover</button>
                       </div>
                       <span style="color:#4ade80;font-size:0.84rem;">${p.descontoPct}% OFF · ${escaparHtml(p.motivo || 'Desconto VIP')}</span>
                     </div>
@@ -920,7 +942,7 @@
                     <div class="nrb-fila-row" style="border-color:rgba(74,222,128,0.45);">
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                         <strong>${escaparHtml(p.titulo)}</strong>
-                        <button type="button" class="btn-acao-sm btn-remover" data-rm-promo="${p.id}">Remover</button>
+                        <button type="button" class="btn-acao-sm btn-remover" data-rm-promo="${escaparHtml(p.id)}">Remover</button>
                       </div>
                       <span style="color:#4ade80;font-size:0.84rem;">${p.descontoPct}% OFF · Alvo: ${escaparHtml(p.alvo)}</span>
                     </div>
@@ -1026,9 +1048,10 @@
   function renderizarBarbeiro() {
     const sec = document.getElementById('aba-barbeiro');
     const sessao = window.NaReguaCorpo?.obterSessao?.();
-    if (!sec || !sessao || (sessao.perfil !== 'barbeiro' && sessao.perfil !== 'admin')) return;
+    const perfil = String(sessao?.perfil || '').trim().toLowerCase();
+    if (!sec || !sessao || (perfil !== 'barbeiro' && perfil !== 'admin')) return;
 
-    const barbeiroId = normId(sessao.barbeiroId || sessao.id || 'barb-1');
+    const barbeiroId = resolverIdBarbeiroSessao(sessao);
     sincronizarBadgeTopo(barbeiroId);
 
     const statusLoja = window.NaReguaCorpo?.obterStatusLoja?.(barbeiroId);
@@ -1070,14 +1093,16 @@
         renderizarBarbeiro();
       });
       sec.querySelectorAll('[data-set-pag]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const alvoId = btn.dataset.setPag;
           const novoStatus = btn.dataset.status;
-          const lista = lerJson(CHAVE_HISTORICO, []);
-          const idx = lista.findIndex((item, i) => (item.id || `idx-${i}`) === alvoId);
-          if (idx === -1) return;
-          lista[idx] = { ...lista[idx], statusPagamento: novoStatus };
-          salvarJson(CHAVE_HISTORICO, lista);
+          await atualizarHistoricoBarbSeguro((lista) => {
+            const idx = lista.findIndex((item, i) => (item.id || `idx-${i}`) === alvoId);
+            if (idx === -1) return lista;
+            const copia = [...lista];
+            copia[idx] = { ...copia[idx], statusPagamento: novoStatus };
+            return copia;
+          });
           renderizarBarbeiro();
           mostrarToast('Status atualizado!');
         });
@@ -1385,8 +1410,8 @@
                     </div>
                   </div>
                   <div class="nrb-fila-acoes">
-                    <button type="button" class="btn-acao-sm btn-editar" data-editar="${item.clienteId}">Editar</button>
-                    <button type="button" class="btn-acao-sm btn-remover" data-remover="${item.clienteId}">Remover</button>
+                    <button type="button" class="btn-acao-sm btn-editar" data-editar="${escaparHtml(item.clienteId)}">Editar</button>
+                    <button type="button" class="btn-acao-sm btn-remover" data-remover="${escaparHtml(item.clienteId)}">Remover</button>
                   </div>
                 </div>
               `;

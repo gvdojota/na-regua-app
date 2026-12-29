@@ -84,7 +84,7 @@
       });
     });
 
-    ativarAba(abas[0].id, { catalogo: abas[0].catalogo });
+    requestAnimationFrame(() => ativarAba(abas[0].id, { catalogo: abas[0].catalogo }));
   }
 
   if (document.readyState === 'loading') {

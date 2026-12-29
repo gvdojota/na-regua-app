@@ -2,6 +2,14 @@
   let audioCtx = null;
   let usuarioInteragiu = false;
 
+  function escaparHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   function obterAudioContext() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
@@ -99,14 +107,14 @@
     if (antigo) antigo.remove();
     const toast = document.createElement('div');
     toast.className = 'toast-celular';
-    toast.innerHTML = `<strong>${titulo}</strong><span>${mensagem}</span>`;
+    toast.innerHTML = `<strong>${escaparHtml(titulo)}</strong><span>${escaparHtml(mensagem)}</span>`;
     document.body.appendChild(toast);
     setTimeout(() => toast.remove(), 4500);
 
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
 
     const opcoes = {
-      body: mensagem,
+      body: String(mensagem ?? ''),
       icon: './img/logo.jpeg',
       badge: './img/logo.jpeg',
       vibrate: [250, 120, 250],
@@ -118,9 +126,9 @@
     try {
       const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.ready : null;
       if (reg && reg.showNotification) {
-        await reg.showNotification(titulo, opcoes);
+        await reg.showNotification(String(titulo ?? 'Na Régua'), opcoes);
       } else {
-        new Notification(titulo, opcoes);
+        new Notification(String(titulo ?? 'Na Régua'), opcoes);
       }
     } catch (_) {}
   }

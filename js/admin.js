@@ -9,12 +9,15 @@
   let subabaRel = 'assinaturas';  // 'assinaturas' | 'pix' | 'indicacoes'
   let subabaSuporte = 'avisos';   // 'avisos' | 'backup'
 
-  let filtroSyncConta = 'firebase'; // 'firebase'
   let buscaConta = '';
   let buscaBarbeariaId = '';
   let menuAbertoBarbId = null;
   let menuAbertoContaId = null;
   let barbeiroEditandoId = null;
+
+  function normalizarPerfil(v) {
+    return String(v || '').trim().toLowerCase();
+  }
 
   function filtrarListaNoDom(listaId, contadorId, prefixoContador, termo) {
     const ul = document.getElementById(listaId);
@@ -62,7 +65,7 @@
             <li class="painel-item">
               <div class="painel-item-topo">
                 <strong>${D.escaparHtml(item.acao)}</strong>
-                <span>${new Date(Number(item.em || Date.now())).toLocaleString('pt-BR')}</span>
+                <span>${new Date(Number(item.em || Date.now())).toLocaleString('pt-PT')}</span>
               </div>
               <span>${D.escaparHtml(item.detalhe)}</span>
             </li>
@@ -80,7 +83,7 @@
     const solicitacoes = window.NaReguaAprovacoes?.lerSolicitacoes?.() || [];
     const pendentes = solicitacoes.filter((s) => s.status === 'pendente');
 
-    const clientesLista = contas.filter((c) => c && c.perfil === 'cliente');
+    const clientesLista = contas.filter((c) => c && normalizarPerfil(c.perfil) === 'cliente');
     const totalFirebase = contas.length;
 
     const clientesFiltrados = clientesLista.filter((c) => {
@@ -128,7 +131,7 @@
           ? `
         <article class="cartao-corpo">
           <h2>Cadastrar Nova Barbearia</h2>
-          <p>O <strong>CPF obrigatório</strong> protege seu app contra contas duplicadas e fraudes no sistema de indicações. A conta é criada directamente no Firebase.</p>
+          <p>O <strong>CPF obrigatório</strong> protege a aplicação contra contas duplicadas e fraudes no sistema de indicações. A conta é criada diretamente no Firebase.</p>
           <form id="formCriarBarbeiroAdmin" class="auth-form" style="margin-top:12px;">
             <label class="auth-campo"><span>Nome da barbearia / barbeiro</span><input type="text" id="novoBarbNome" required placeholder="ex: Barbearia Centro" /></label>
             <label class="auth-campo"><span>CPF do barbeiro (obrigatório)</span><input type="text" id="novoBarbCpf" required inputmode="numeric" placeholder="000.000.000-00" /></label>
@@ -166,7 +169,7 @@
 
         <article class="cartao-corpo">
           <div class="subfiltros-barra" style="margin-top:0;margin-bottom:12px;">
-            <input type="search" id="buscaContaAdmin" value="${D.escaparHtml(buscaConta)}" placeholder="${subabaContas === 'clientes' ? 'Buscar cliente...' : 'Buscar barbearia ou ID...'}" style="flex:1;min-width:180px;" />
+            <input type="search" id="buscaContaAdmin" value="${D.escaparHtml(buscaConta)}" placeholder="${subabaContas === 'clientes' ? 'Pesquisar cliente...' : 'Pesquisar barbearia ou ID...'}" style="flex:1;min-width:180px;" />
             <select id="filtroSyncContaAdmin">
               <option value="firebase" selected>Firebase (${totalFirebase})</option>
             </select>
@@ -175,7 +178,7 @@
           ${
             subabaContas === 'clientes'
               ? `
-            <h2 id="contadorClientesAdmin">Clientes Cadastrados (${clientesFiltrados.length})</h2>
+            <h2 id="contadorClientesAdmin">Clientes Registados (${clientesFiltrados.length})</h2>
             <ul id="listaClientesAdmin" class="painel-lista">
               ${
                 clientesFiltrados.length
@@ -259,7 +262,7 @@
               </ul>
             </div>
 
-            <h2 id="contadorBarbeariasContasAdmin">Barbearias Cadastradas (${barbeirosContaFiltrados.length})</h2>
+            <h2 id="contadorBarbeariasContasAdmin">Barbearias Registadas (${barbeirosContaFiltrados.length})</h2>
             <ul id="listaBarbeariasContasAdmin" class="painel-lista">
               ${
                 barbeirosContaFiltrados.length
@@ -311,7 +314,7 @@
                   `;
                       })
                       .join('')
-                  : '<li class="painel-item"><span>Nenhuma barbearia cadastrada.</span></li>'
+                  : '<li class="painel-item"><span>Nenhuma barbearia registada.</span></li>'
               }
             </ul>
           `
@@ -483,7 +486,7 @@
                 `
                     )
                     .join('')
-                : '<li class="painel-item"><span>Nenhuma barbearia cadastrada.</span></li>'
+                : '<li class="painel-item"><span>Nenhuma barbearia registada.</span></li>'
             }
           </ul>
         </article>
@@ -502,7 +505,7 @@
                 ? barbeiros
                     .map((b) => {
                       const val = D.obterStatusValidade(b.conta);
-                      const vencTexto = new Date(Number(b.conta.expiraEm || Date.now())).toLocaleDateString('pt-BR');
+                      const vencTexto = new Date(Number(b.conta.expiraEm || Date.now())).toLocaleDateString('pt-PT');
                       return `
                   <li class="painel-item" style="${val.alerta ? `border-color:${val.border};` : ''}">
                     <div class="painel-item-topo" style="align-items:flex-start;gap:10px;">
@@ -525,7 +528,7 @@
                 `;
                     })
                     .join('')
-                : '<li class="painel-item"><span>Nenhuma barbearia cadastrada.</span></li>'
+                : '<li class="painel-item"><span>Nenhuma barbearia registada.</span></li>'
             }
           </ul>
         </article>
@@ -550,7 +553,7 @@
         <article class="cartao-corpo">
           <h2>Backup & Limpeza</h2>
           <p>Exporte todos os dados em JSON ou restaure uma cópia de segurança anterior.</p>
-          ${backupMeta?.ultimaRestauracao ? `<p style="font-size:0.84rem;margin-top:6px;">Última restauração: <strong>${new Date(backupMeta.ultimaRestauracao).toLocaleString('pt-BR')}</strong></p>` : ''}
+          ${backupMeta?.ultimaRestauracao ? `<p style="font-size:0.84rem;margin-top:6px;">Última restauração: <strong>${new Date(backupMeta.ultimaRestauracao).toLocaleString('pt-PT')}</strong></p>` : ''}
           <div class="conta-linha-dupla" style="margin-top:12px;">
             <button type="button" id="btnExportarBackupJson" class="auth-submit">Exportar JSON</button>
             <label class="auth-aba ativa" style="display:flex;align-items:center;justify-content:center;cursor:pointer;">
@@ -605,7 +608,7 @@
   function renderizarAdmin() {
     const sec = document.getElementById('aba-admin');
     const sessao = window.NaReguaCorpo?.obterSessao?.();
-    if (!sec || !sessao || sessao.perfil !== 'admin') return;
+    if (!sec || !sessao || normalizarPerfil(sessao.perfil) !== 'admin') return;
 
     const contas = (window.NaReguaCorpo?.lerContas?.() || [])
       .map((c) => D.garantirValidadeBarbeiro(c))
@@ -648,7 +651,7 @@
         btn.addEventListener('click', () => {
           const id = D.normalizarId(btn.dataset.renovarBarb);
           const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) =>
-            c.perfil === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
+            normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
               ? D.renovarValidade30Dias(D.garantirValidadeBarbeiro(c))
               : c
           );
@@ -663,7 +666,7 @@
           const id = D.normalizarId(btn.dataset.bloquearBarb);
           let novoEstado = false;
           const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) => {
-            if (c.perfil === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id) {
+            if (normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id) {
               novoEstado = !c.bloqueadaManual;
               return { ...c, bloqueadaManual: novoEstado };
             }
@@ -682,7 +685,7 @@
           const ok = window.NaReguaIndicacoes?.aprovarBonus30Dias?.(id);
           if (!ok) return;
           const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) =>
-            c.perfil === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
+            normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
               ? D.renovarValidade30Dias(D.garantirValidadeBarbeiro(c))
               : c
           );
@@ -698,11 +701,11 @@
           const id = D.normalizarId(btn.dataset.delBarb);
           menuAbertoBarbId = null;
           const alvos = contas.filter(
-            (c) => c.perfil === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
+            (c) => normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
           );
           if (!window.confirm(`Excluir permanentemente a barbearia ${id}?`)) return;
           D.aplicarExclusaoESalvar(
-            (c) => c.perfil === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id,
+            (c) => normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id,
             alvos,
             `Barbearia ${id} removida`
           );
@@ -811,9 +814,9 @@
     });
 
     sec.querySelectorAll('[data-aprovar-sol]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = btn.dataset.aprovarSol;
-        window.NaReguaAprovacoes?.aprovarSolicitacao?.(id);
+        await window.NaReguaAprovacoes?.aprovarSolicitacao?.(id);
         D.registrarAuditoria('aprovacao', `Solicitação ${id} aprovada (+30d)`);
         renderizarAdmin();
       });
@@ -844,23 +847,17 @@
         filtrarListaNoDom(
           'listaClientesAdmin',
           'contadorClientesAdmin',
-          'Clientes Cadastrados',
+          'Clientes Registados',
           buscaConta
         );
       } else {
         filtrarListaNoDom(
           'listaBarbeariasContasAdmin',
           'contadorBarbeariasContasAdmin',
-          'Barbearias Cadastradas',
+          'Barbearias Registadas',
           buscaConta
         );
       }
-    });
-
-    document.getElementById('filtroSyncContaAdmin')?.addEventListener('change', () => {
-      filtroSyncConta = 'firebase';
-      menuAbertoContaId = null;
-      renderizarAdmin();
     });
 
     sec.querySelectorAll('[data-toggle-menu-barb]').forEach((btn) => {
@@ -926,8 +923,8 @@
       }
 
       const atual = window.NaReguaCorpo?.lerContas?.() || [];
-      if (atual.some((c) => c.perfil === 'barbeiro' && D.limparCpf(c.cpf) === cpfLimpo)) {
-        if (erroEl) erroEl.textContent = 'Já existe uma barbearia cadastrada com este CPF.';
+      if (atual.some((c) => normalizarPerfil(c.perfil) === 'barbeiro' && D.limparCpf(c.cpf) === cpfLimpo)) {
+        if (erroEl) erroEl.textContent = 'Já existe uma barbearia registada com este CPF.';
         return;
       }
       if (
@@ -1030,7 +1027,7 @@
         const novoNome = btn.closest('.painel-item')?.querySelector('.edit-barb-nome')?.value.trim();
         if (!novoNome) return;
         const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) =>
-          c.perfil === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
+          normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
             ? { ...c, nome: novoNome, barbearia: novoNome }
             : c
         );
@@ -1047,11 +1044,11 @@
         const id = D.normalizarId(btn.dataset.delBarb);
         menuAbertoBarbId = null;
         const alvos = contas.filter(
-          (c) => c.perfil === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
+          (c) => normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
         );
         if (!window.confirm(`Excluir a barbearia ${id}?`)) return;
         D.aplicarExclusaoESalvar(
-          (c) => c.perfil === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id,
+          (c) => normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id,
           alvos,
           `Barbearia ${id} excluída`
         );

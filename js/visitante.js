@@ -85,11 +85,16 @@
   }
 
   function barbeiroEstaSuspenso(barbeiroId) {
-    const id = String(barbeiroId || '').trim().toLowerCase();
+    const id = String(barbeiroId || '').trim().toLowerCase().replace(/^@+/, '');
+    if (!id) return false;
     const contas = window.NaReguaCorpo?.lerContas?.() || [];
-    const conta = contas.find(
-      (c) => c && c.perfil === 'barbeiro' && String(c.barbeiroId || c.id || '').trim().toLowerCase() === id
-    );
+    const conta = contas.find((c) => {
+      if (!c || String(c.perfil || '').trim().toLowerCase() !== 'barbeiro') return false;
+      const candidatos = [c.barbeiroId, c.id, c.usuario]
+        .map((v) => String(v || '').trim().toLowerCase().replace(/^@+/, ''))
+        .filter(Boolean);
+      return candidatos.includes(id);
+    });
     if (!conta) return false;
     return Boolean(conta.suspensa) || (Number(conta.expiraEm) > 0 && Date.now() >= Number(conta.expiraEm));
   }

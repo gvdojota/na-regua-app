@@ -4,6 +4,7 @@
   const CHAVE_PIX_STORE =
     window.NaReguaConfig?.chaves?.pixBarbeiros || 'naregua_pix_barbeiros_v1';
   const CHAVE_BARBEARIA_ID = 'naregua_cliente_barbearia_id_v2';
+  const COLECAO_SYNC = 'naregua_estado';
 
   function obterSessao() {
     try {
@@ -18,7 +19,7 @@
   }
 
   function sessaoEhVisitante(sessao) {
-    const perfil = String(sessao?.perfil || sessao?.role || '').toLowerCase();
+    const perfil = String(sessao?.perfil || sessao?.role || '').trim().toLowerCase();
     return !sessao || perfil === 'visitante' || perfil === 'guest';
   }
 
@@ -32,25 +33,49 @@
     }
   }
 
+  function sincronizarMapaPixNaNuvem(mapa) {
+    try {
+      const sync = window.NaReguaSync;
+      const db = sync?.db;
+      const user = sync?.auth?.currentUser || window.firebase?.auth?.()?.currentUser;
+      if (!db || !user || !window.firebase?.firestore?.FieldValue) return;
+
+      const serializada = JSON.stringify(mapa || {});
+      db.collection(COLECAO_SYNC)
+        .doc(CHAVE_PIX_STORE)
+        .set(
+          {
+            valor: serializada,
+            atualizadoEm: window.firebase.firestore.FieldValue.serverTimestamp()
+          },
+          { merge: true }
+        )
+        .catch(() => {});
+    } catch (_) {}
+  }
+
   function salvarMapaPix(mapa) {
-    localStorage.setItem(CHAVE_PIX_STORE, JSON.stringify(mapa));
+    const seguro = mapa && typeof mapa === 'object' ? mapa : {};
+    localStorage.setItem(CHAVE_PIX_STORE, JSON.stringify(seguro));
+    sincronizarMapaPixNaNuvem(seguro);
+
     const evento =
       window.NaReguaConfig?.eventoEstado || 'naregua:estado-alterado';
     document.dispatchEvent(
       new CustomEvent(evento, { detail: { origem: 'pix-barbearia' } })
     );
     document.dispatchEvent(
-      new CustomEvent('naregua:pix-atualizado', { detail: { mapa } })
+      new CustomEvent('naregua:pix-atualizado', { detail: { mapa: seguro } })
     );
   }
 
   function obterBarbeirosCadastrados() {
     const contas = window.NaReguaCorpo?.lerContas?.() || [];
     return contas
-      .filter((c) => c && c.perfil === 'barbeiro')
+      .filter((c) => c && String(c.perfil || '').trim().toLowerCase() === 'barbeiro')
       .map((c) => ({
         id: String(c.barbeiroId || c.id || '').trim().toLowerCase(),
-        nome: c.nome || c.usuario || '',
+        nome: c.barbearia || c.nome || c.usuario || '',
         usuario: String(c.usuario || '').trim().toLowerCase(),
         aliases: Array.isArray(c.aliases)
           ? c.aliases.map((a) => String(a).trim().toLowerCase())
@@ -364,7 +389,7 @@
     return {
       chave: salvo.chave || sessao?.pixChave || '',
       nome: salvo.nome || infoBarb?.nome || sessao?.nome || 'Barbearia Na Régua',
-      cidade: salvo.cidade || 'Nova Iguacu',
+      cidade: salvo.cidade || 'Nova Iguaçu',
       valor: salvo.valor || '',
       tipo: salvo.tipo || ''
     };
@@ -488,7 +513,7 @@
                 <div class="pix-qr-canvas-wrap">
                   <canvas class="canvas-qr-pix-barbeiro" width="200" height="200"></canvas>
                 </div>
-                <span class="fila-card-meta" style="color:#4ade80;font-weight:700;">QR Code ativo e pronto para uso</span>
+                <span class="fila-card-meta" style="color:#4ade80;font-weight:700;">QR Code ativo e pronto para utilização</span>
               `
               : `
                 <div class="pix-qr-placeholder">
@@ -510,7 +535,7 @@
 
           <label class="auth-campo">
             <span>Chave PIX (CPF, CNPJ, telefone, e-mail ou aleatória)</span>
-            <input class="pix-input-chave" type="text" value="${escapar(dados.chave)}" placeholder="Digite sua chave PIX" required />
+            <input class="pix-input-chave" type="text" value="${escapar(dados.chave)}" placeholder="Digite a sua chave PIX" required />
           </label>
 
           <label class="auth-campo">
@@ -529,7 +554,7 @@
             </label>
           </div>
 
-          <button type="submit" class="auth-submit">Salvar PIX deste barbeiro</button>
+          <button type="submit" class="auth-submit">Guardar PIX deste barbeiro</button>
           ${
             payload
               ? `<textarea readonly rows="2" class="pix-copia-cola">${escapar(payload)}</textarea>`
@@ -574,7 +599,7 @@
             'Barbeiro',
           cidade:
             container.querySelector('.pix-input-cidade').value.trim() ||
-            'Nova Iguacu',
+            'Nova Iguaçu',
           valor: container.querySelector('.pix-input-valor').value.trim()
         };
         salvarMapaPix(mapa);
@@ -669,7 +694,7 @@
             <small class="fila-card-meta">${escapar(pix.recebedor)}</small>
           </div>
         </div>
-        <p class="fila-card-meta">A chave PIX deste barbeiro ainda não foi cadastrada.</p>
+        <p class="fila-card-meta">A chave PIX deste barbeiro ainda não foi registada.</p>
       `;
       return;
     }
@@ -730,7 +755,7 @@
     removerBoxDeOutrasAbas();
 
     const sessao = obterSessao();
-    const perfil = String(sessao?.perfil || sessao?.role || '').toLowerCase();
+    const perfil = String(sessao?.perfil || sessao?.role || '').trim().toLowerCase();
     if (perfil !== 'barbeiro' && perfil !== 'admin') {
       renderizarCliente();
       return;
