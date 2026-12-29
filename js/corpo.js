@@ -24,7 +24,7 @@
         const sessaoAtual = D.obterSessao();
         if (!sessaoAtual || sessaoAtual.visitante) return;
 
-        const ehAdmin = uid === D.ADMIN_UID_FIREBASE;
+        const ehAdmin = uid === D.ADMIN_UID_FIREBASE || dados.perfil === 'admin';
         const perfilNuvem = ehAdmin
           ? 'admin'
           : String(dados.perfil || sessaoAtual.perfil || 'cliente').trim().toLowerCase();
@@ -303,7 +303,6 @@
           criadoEm: Date.now()
         };
 
-        // Grava diretamente no Firestore (nuvem)
         if (uid && db) {
           try {
             await db.collection('usuarios').doc(uid).set(novaConta, { merge: true });
@@ -320,7 +319,6 @@
         return;
       }
 
-      // ===== LOGIN (nuvem primeiro) =====
       const contaExistente = contas.find(
         (c) =>
           (usuario && D.contaBateUsuario(c, usuario)) ||
@@ -465,7 +463,7 @@
     });
   }
 
-  document.addEventListener('naregua:auth-alterado', (ev) => {
+  document.addEventListener('naregua:auth-alterado', async (ev) => {
     const user = ev?.detail?.user;
     const sessao = D.obterSessao();
     if (!user) {
@@ -477,10 +475,32 @@
     }
 
     escutarPerfilNaNuvem(user.uid);
-    const espelhada = D.espelharContaAutenticadaNoEstado(user, sessao || {});
-    if (espelhada && (!sessao || sessao.visitante || sessao.email !== espelhada.email)) {
-      definirSessao(D.removerSenhaDaConta(espelhada), { syncAuth: false });
+    const db = window.NaReguaSync?.db;
+    let dadosDoc = null;
+    if (db) {
+      try {
+        const snap = await db.collection('usuarios').doc(user.uid).get();
+        if (snap.exists) dadosDoc = snap.data() || null;
+      } catch (_) {}
     }
+
+    const ehAdmin = user.uid === D.ADMIN_UID_FIREBASE || dadosDoc?.perfil === 'admin';
+    const perfilFinal = ehAdmin
+      ? 'admin'
+      : String(dadosDoc?.perfil || sessao?.perfil || 'cliente').trim().toLowerCase();
+
+    const base = {
+      ...(sessao && !sessao.visitante ? sessao : {}),
+      ...(dadosDoc || {}),
+      id: user.uid,
+      firebaseUid: user.uid,
+      syncFirebase: true,
+      email: user.email || dadosDoc?.email || sessao?.email || '',
+      perfil: perfilFinal
+    };
+
+    const espelhada = D.espelharContaAutenticadaNoEstado(user, base) || base;
+    definirSessao(D.removerSenhaDaConta({ ...espelhada, perfil: perfilFinal }), { syncAuth: false });
   });
 
   if (document.readyState === 'loading') {

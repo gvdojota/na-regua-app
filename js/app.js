@@ -83,6 +83,11 @@
   const eventoEstado =
     window.NaReguaConfig?.eventoEstado || 'naregua:estado-alterado';
 
-  document.addEventListener(eventoSessao, iniciarApp);
+  document.addEventListener(eventoSessao, (ev) => {
+    atualizarEstado();
+    verificarPareamentoTv(
+      ev?.detail?.sessao || window.NaReguaCorpo?.obterSessao?.() || null
+    );
+  });
   document.addEventListener(eventoEstado, atualizarEstado);
 })();

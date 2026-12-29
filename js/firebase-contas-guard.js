@@ -6,10 +6,23 @@
     return Boolean(conta && String(conta.firebaseUid || '').trim());
   }
 
+  async function obterHeadersAuth() {
+    const headers = { 'Content-Type': 'application/json' };
+    try {
+      const user = window.firebase?.auth?.()?.currentUser;
+      if (user && typeof user.getIdToken === 'function') {
+        const token = await user.getIdToken();
+        if (token) headers.Authorization = `Bearer ${token}`;
+      }
+    } catch (_) {}
+    return headers;
+  }
+
   async function criarBarbeiroApenasFirebase(payload) {
+    const headers = await obterHeadersAuth();
     const resp = await fetch(API_CRIAR_USUARIO, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(payload)
     });
 
@@ -22,9 +35,10 @@
   }
 
   async function excluirUsuarioFirebase({ uid, email }) {
+    const headers = await obterHeadersAuth();
     const resp = await fetch(API_EXCLUIR_USUARIO, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ uid, email })
     });
 
