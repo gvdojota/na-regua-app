@@ -1,0 +1,265 @@
+/* Badges de status */
+.nr-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  border: 1px solid transparent;
+}
+.nr-badge-ok {
+  background: rgba(22, 163, 74, 0.18);
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.5);
+}
+.nr-badge-alerta {
+  background: rgba(250, 204, 21, 0.18);
+  color: #facc15;
+  border-color: rgba(250, 204, 21, 0.55);
+}
+.nr-badge-erro {
+  background: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.55);
+}
+
+/* Tag de ID da barbearia */
+.nr-tag-id {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  color: #facc15;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+/* Menu dropdown (3 pontinhos) */
+.nr-dropdown-menu {
+  position: absolute;
+  right: 10px;
+  top: 44px;
+  z-index: 999;
+  min-width: 200px;
+  background: #0b1912;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  padding: 6px;
+  display: grid;
+  gap: 4px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.75);
+}
+
+.nr-menu-item {
+  text-align: left;
+}
+
+/* =========================================================
+   BOTÃO "TROCAR BARBEARIA" PREMIUM
+   ========================================================= */
+.nr-btn-trocar-barb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 10px;
+  margin: 6px 0 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(6, 78, 59, 0.35));
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #ecfdf5;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.15);
+  transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.nr-btn-trocar-barb:hover {
+  transform: translateY(-1px);
+  border-color: rgba(52, 211, 153, 0.8);
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.28);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(6, 78, 59, 0.48));
+}
+
+.nr-btn-trocar-barb:active {
+  transform: scale(0.98);
+}
+
+.nr-btn-trocar-barb .nr-trocar-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.22);
+  font-size: 0.85rem;
+}
+
+.nr-btn-trocar-barb .nr-trocar-seta {
+  margin-left: 2px;
+  color: #34d399;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+/* =========================================================
+   SELECT DE CADEIRA (COM A MESMA SETINHA DO SERVIÇO)
+   ========================================================= */
+.nr-select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.nr-select-wrap select {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 12px 48px 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #040914;
+  color: #f8fafc;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.nr-select-wrap select:hover {
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.nr-select-wrap select:focus {
+  outline: none;
+  border-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.18);
+}
+
+.nr-select-wrap .nr-select-chevron {
+  position: absolute;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  pointer-events: none;
+}
+
+/* =========================================================
+   SUB-ABA / ACORDEÃO DE SERVIÇOS (NO PADRÃO DO SITE)
+   ========================================================= */
+.nr-servicos-accordion {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: #040914;
+  overflow: hidden;
+  margin-bottom: 12px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.nr-servicos-accordion:hover {
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.nr-servicos-accordion.aberto {
+  border-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.18);
+}
+
+.nr-servicos-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: transparent;
+  border: none;
+  color: #f8fafc;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease;
+}
+
+.nr-servicos-toggle:hover {
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.nr-servicos-toggle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.nr-servicos-toggle-titulo {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.nr-servicos-toggle-resumo {
+  font-size: 0.82rem;
+  color: #34d399;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nr-servicos-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.nr-servicos-accordion.aberto .nr-servicos-chevron {
+  transform: rotate(180deg);
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+}
+
+.nr-servicos-corpo {
+  padding: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(2, 6, 23, 0.65);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nr-servicos-accordion:not(.aberto) .nr-servicos-corpo {
+  display: none;
+}
+/* ===== FIX: MENU 3 PONTINHOS (.nr-dropdown-menu) SEMPRE POR CIMA ===== */
+.cartao-corpo:has(.nr-dropdown-menu:not(.oculto)),
+.painel-item:has(.nr-dropdown-menu:not(.oculto)) {
+  position: relative !important;
+  z-index: 900 !important;
+  overflow: visible !important;
+  transform: none !important;
+  animation: none !important;
+}
+
+.nr-dropdown-menu {
+  position: absolute !important;
+  z-index: 9999 !important;
+}
