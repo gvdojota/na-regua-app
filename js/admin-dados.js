@@ -103,12 +103,27 @@
     return chavesDeConta(conta).some((k) => chavesSessao.has(k));
   }
 
-  function isContaFirebase(conta) {
-    if (typeof window.NaReguaFirebaseGuard?.temUidFirebase === 'function') {
-      return window.NaReguaFirebaseGuard.temUidFirebase(conta) && conta?.syncFirebase !== false;
+  function parecerUidFirebase(valor) {
+    const s = String(valor || '').trim();
+    return /^[A-Za-z0-9]{20,}$/.test(s);
+  }
+
+  function obterUidFirebaseConta(conta) {
+    if (!conta || typeof conta !== 'object') return '';
+    const explicit = String(conta.firebaseUid || '').trim();
+    if (explicit) return explicit;
+    if (conta.syncFirebase === true && parecerUidFirebase(conta.id)) {
+      return String(conta.id).trim();
     }
-    const temUidReal = Boolean(String(conta?.firebaseUid || '').trim());
-    return temUidReal && conta?.syncFirebase !== false;
+    return '';
+  }
+
+  function isContaFirebase(conta) {
+    if (!conta || conta.syncFirebase === false) return false;
+    if (typeof window.NaReguaFirebaseGuard?.temUidFirebase === 'function') {
+      if (window.NaReguaFirebaseGuard.temUidFirebase(conta)) return true;
+    }
+    return Boolean(obterUidFirebaseConta(conta));
   }
 
   function obterBarbeariaMaisFrequentada(conta, fila, historico) {
@@ -155,17 +170,15 @@
   }
 
   async function excluirUsuarioNoFirebaseAuth(conta) {
-    const uid = String(conta?.firebaseUid || '').trim();
+    const uid = obterUidFirebaseConta(conta);
     const email = String(conta?.email || '').trim().toLowerCase();
     if (!uid && !email) return;
 
     try {
-      // 1. Apaga o documento no Firestore (usuarios/{uid})
       if (uid && window.NaReguaSync?.db) {
         await window.NaReguaSync.db.collection('usuarios').doc(uid).delete().catch(() => {});
       }
 
-      // 2. Obtém o token do Admin logado e apaga no Firebase Authentication
       const adminUser = window.firebase?.auth?.().currentUser;
       const headers = { 'Content-Type': 'application/json' };
       if (adminUser) {
@@ -254,8 +267,10 @@
     const agora = Date.now();
     const criadoEm = Number(conta.criadoEm) || agora;
     const expiraEm = Number(conta.expiraEm) || criadoEm + DIAS_VALIDADE * MS_DIA;
+    const uid = obterUidFirebaseConta(conta);
     return {
       ...conta,
+      ...(uid && !conta.firebaseUid ? { firebaseUid: uid, syncFirebase: true } : {}),
       criadoEm,
       expiraEm,
       suspensa: Boolean(conta.bloqueadaManual) || expiraEm <= agora
@@ -318,7 +333,7 @@
       .map((c) => {
         const validada = garantirValidadeBarbeiro(c);
         return {
-          id: normalizarId(validada.barbeiroId || validada.id),
+          id: normalizarId(validada.barbeiroId || validada.usuario || validada.id),
           nome: validada.barbearia || validada.nome || validada.email || validada.usuario || 'Barbeiro',
           conta: validada
         };
@@ -385,6 +400,7 @@
     registrarAuditoria,
     chavesDeConta,
     ehSessaoAtual,
+    obterUidFirebaseConta,
     isContaFirebase,
     obterBarbeariaMaisFrequentada,
     aplicarExclusaoESalvar,

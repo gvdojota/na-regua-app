@@ -609,7 +609,7 @@
 
     const contas = (window.NaReguaCorpo?.lerContas?.() || [])
       .map((c) => D.garantirValidadeBarbeiro(c))
-      .filter((c) => D.isContaFirebase(c));
+      .filter((c) => D.isContaFirebase(c) || (c?.syncFirebase === true && Boolean(c?.id)));
     const barbeiros = D.obterBarbeiros(contas);
     const fila = D.lerJson(D.CHAVE_FILA, []);
 
@@ -833,7 +833,7 @@
       filtrarListaNoDom(
         'listaBarbeariasAdmin',
         'contadorBarbeariasAdmin',
-        `Barbearias & IDs`,
+        'Barbearias & IDs',
         buscaBarbeariaId
       );
     });
