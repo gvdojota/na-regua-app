@@ -36,7 +36,6 @@
     'naregua_cadeiras_v1'
   ];
 
-  // naregua_contas_v2 fica apenas como cache local espelhado de `usuarios`
   const CHAVES_AUTENTICADAS = [
     'naregua_clientes_planos_v1',
     'naregua_solicitacoes_barbeiro_v1',
@@ -65,7 +64,7 @@
 
   function podeEscreverChave(chave) {
     if (quotaEsgotada) return false;
-    if (chave === CHAVE_CONTAS) return false; // fonte da verdade: coleção `usuarios`
+    if (chave === CHAVE_CONTAS) return false;
     if (!CHAVES_SYNC.includes(chave)) return false;
     if (chavesBloqueadas.has(chave)) return false;
     if (chave === 'naregua_fila_v2') return true;
@@ -83,7 +82,8 @@
     if (typeof window.NaReguaFirebaseGuard?.temUidFirebase === 'function') {
       return window.NaReguaFirebaseGuard.temUidFirebase(c);
     }
-    return Boolean(c && (c.firebaseUid || c.id));
+    if (!c || c.syncFirebase === false) return false;
+    return Boolean(String(c.firebaseUid || c.id || '').trim());
   }
 
   function obterExcluidasSet() {
@@ -102,7 +102,11 @@
   function gravarCacheContas(lista) {
     const normalizada = (Array.isArray(lista) ? lista : [])
       .filter((c) => c && temUidFirebase(c))
-      .map((c) => ({ ...c, syncFirebase: true }));
+      .map((c) => ({
+        ...c,
+        firebaseUid: String(c.firebaseUid || c.id || '').trim(),
+        syncFirebase: true
+      }));
 
     const serializada = JSON.stringify(normalizada);
     const atual = localStorage.getItem(CHAVE_CONTAS);
@@ -202,7 +206,7 @@
       const lojasPublicas = contas
         .filter((c) => c && c.perfil === 'barbeiro' && temUidFirebase(c))
         .map((c) => ({
-          id: String(c.barbeiroId || c.id || '').trim().toLowerCase(),
+          id: String(c.barbeiroId || c.usuario || c.id || '').trim().toLowerCase(),
           nome: c.barbearia || c.nome || c.usuario || 'Barbearia',
           expiraEm: Number(c.expiraEm) || 0,
           suspensa: Boolean(c.suspensa) || (Number(c.expiraEm) > 0 && Date.now() >= Number(c.expiraEm))
@@ -224,8 +228,10 @@
       const contasDaNuvem = snap.docs.map((doc) => ({
         id: doc.id,
         firebaseUid: doc.id,
+        syncFirebase: true,
         ...doc.data()
       }));
+      fonteUsuariosAtiva = true;
       gravarCacheContas(contasDaNuvem);
     } catch (err) {
       tratarErroFirestore('usuarios', err);
@@ -274,7 +280,6 @@
           const dados = doc.data();
           if (!dados || typeof dados.valor !== 'string') return;
 
-          // Quando `usuarios` está ativo, ignora snapshot legado de contas
           if (chave === CHAVE_CONTAS && fonteUsuariosAtiva) return;
 
           ultimoValorEnviado.set(chave, dados.valor);
@@ -331,6 +336,7 @@
         const contasDaNuvem = snapshot.docs.map((doc) => ({
           id: doc.id,
           firebaseUid: doc.id,
+          syncFirebase: true,
           ...doc.data()
         }));
         gravarCacheContas(contasDaNuvem);
@@ -350,6 +356,10 @@
   }
 
   sincronizarListenersPorSessao();
+  if (usuarioAutenticado) {
+    iniciarListenerUsuarios();
+    forcarSyncContas();
+  }
 
   if (auth) {
     auth.onAuthStateChanged((user) => {
@@ -359,6 +369,7 @@
 
       if (usuarioAutenticado) {
         iniciarListenerUsuarios();
+        forcarSyncContas();
       } else {
         if (unsubUsuarios) {
           try { unsubUsuarios(); } catch (_) {}
