@@ -34,11 +34,11 @@
     contas
       .filter((c) => c && c.perfil === 'barbeiro')
       .forEach((c) => {
-        const id = normalizar(c.barbeiroId || c.id);
+        const id = normalizar(c.barbeiroId || c.usuario || c.id);
         if (!id || mapa.has(id)) return;
         mapa.set(id, {
           id,
-          nome: String(c.nome || c.usuario || id).trim()
+          nome: String(c.barbearia || c.nome || c.usuario || id).trim()
         });
       });
 
