@@ -46,8 +46,13 @@
     const corpo = document.getElementById('corpoApp');
     if (!corpo || !abaEntrarAtiva(corpo)) return;
 
-    corpo.querySelectorAll('.nr-conta-subabas').forEach((el) => el.remove());
-    corpo.querySelectorAll('#nrCamposBarbeiroExtra').forEach((el) => el.classList.add('oculto-ux'));
+    // Remove qualquer resto da aba Criar Conta que possa vazar para a aba Entrar
+    corpo
+      .querySelectorAll('.nr-conta-subabas, #nrAvisoPlanoBarbeiro, #nrWrapPagarDepois')
+      .forEach((el) => el.remove());
+    corpo
+      .querySelectorAll('#nrCamposBarbeiroExtra')
+      .forEach((el) => el.classList.add('oculto-ux'));
 
     const btnVisitante = Array.from(corpo.querySelectorAll('button')).find((b) =>
       texto(b).includes('entrar como visitante')
@@ -79,15 +84,17 @@
     `;
 
     wrap.querySelector('.nr-btn-ir-barbeiro')?.addEventListener('click', () => {
+      window.NaReguaCriarConta?.abrirModoBarbeiro?.();
       const abaCriar = Array.from(corpo.querySelectorAll('button')).find(
         (b) => texto(b) === 'criar conta'
       );
       if (abaCriar) abaCriar.click();
 
       setTimeout(() => {
+        window.NaReguaCriarConta?.abrirModoBarbeiro?.();
         const subabaBarb = corpo.querySelector('.nr-conta-subaba-btn[data-tipo="barbeiro"]');
         if (subabaBarb) subabaBarb.click();
-      }, 160);
+      }, 150);
     });
 
     boxLogin.appendChild(wrap);

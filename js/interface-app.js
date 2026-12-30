@@ -41,6 +41,17 @@
     }
   }
 
+  function mostrarAvisoSuave(mensagem) {
+    if (window.NaReguaAlerta?.disparar) {
+      window.NaReguaAlerta.disparar({
+        titulo: 'Instalar Na Régua',
+        mensagem,
+        tipo: 'padrao',
+        tag: 'pwa-ajuda'
+      });
+    }
+  }
+
   window.NaReguaPWA = {
     podeInstalar: () => Boolean(deferredPrompt),
     instalar: acionarInstalacaoPwa
@@ -117,9 +128,7 @@
       }
 
       if (ehIOS) {
-        alert(
-          'No iPhone (Safari):\n1. Toque no botão Compartilhar (quadrado com seta para cima).\n2. Role e toque em "Adicionar à Tela de Início".\n3. Confirme em "Adicionar".'
-        );
+        mostrarAvisoSuave('No Safari: toque em Compartilhar e depois em "Adicionar à Tela de Início".');
         return;
       }
 
@@ -127,7 +136,7 @@
       if (instalou) {
         banner.remove();
       } else {
-        alert('No telemóvel: toque nos 3 pontos do navegador (ou Compartilhar no iPhone) e escolha "Adicionar à Tela de Início".');
+        mostrarAvisoSuave('Use o menu do navegador e escolha "Adicionar à Tela de Início".');
       }
     });
   }

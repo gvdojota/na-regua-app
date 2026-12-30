@@ -170,10 +170,7 @@
 
   async function atualizarBarbeiroNoFirestore(item, contaAprovada, expiraEm) {
     const db = window.NaReguaSync?.db;
-    if (!db) {
-      console.error('[Aprovações] Firestore (window.NaReguaSync.db) não disponível.');
-      return false;
-    }
+    if (!db) return false;
 
     const userAlvo = normalizar(item.usuario).replace(/^@+/, '');
     const barbId = normalizar(contaAprovada?.barbeiroId || item.barbearia || userAlvo).replace(/^@+/, '');
@@ -193,10 +190,7 @@
       try {
         const docRef = db.collection('usuarios').doc(String(uidDireto));
         const snap = await docRef.get();
-        if (snap.exists && snap.data()?.perfil === 'admin') {
-          console.warn('[Aprovações] Bloqueado: tentativa de alterar conta Admin.');
-          return false;
-        }
+        if (snap.exists && normalizar(snap.data()?.perfil) === 'admin') return false;
         await docRef.set(payload, { merge: true });
         return true;
       } catch (err) {
@@ -204,56 +198,28 @@
       }
     }
 
-    if (userAlvo) {
+    const consultas = [
+      userAlvo ? db.collection('usuarios').where('usuario', '==', userAlvo).limit(1) : null,
+      userAlvo
+        ? db
+            .collection('usuarios')
+            .where('email', '==', userAlvo.includes('@') ? userAlvo : `${userAlvo}@naregua.app`)
+            .limit(1)
+        : null,
+      barbId ? db.collection('usuarios').where('barbeiroId', '==', barbId).limit(1) : null
+    ].filter(Boolean);
+
+    for (const q of consultas) {
       try {
-        const snapUser = await db.collection('usuarios').where('usuario', '==', userAlvo).limit(1).get();
-        if (!snapUser.empty) {
-          if (snapUser.docs[0].data()?.perfil === 'admin') {
-            console.warn('[Aprovações] Bloqueado: tentativa de alterar conta Admin.');
-            return false;
-          }
-          await snapUser.docs[0].ref.set(payload, { merge: true });
+        const snap = await q.get();
+        if (!snap.empty) {
+          if (normalizar(snap.docs[0].data()?.perfil) === 'admin') return false;
+          await snap.docs[0].ref.set(payload, { merge: true });
           return true;
         }
-      } catch (err) {
-        console.error('[Aprovações] Falha ao buscar por usuario:', err);
-      }
+      } catch (_) {}
     }
 
-    if (userAlvo) {
-      try {
-        const emailBusca = userAlvo.includes('@') ? userAlvo : `${userAlvo}@naregua.app`;
-        const snapEmail = await db.collection('usuarios').where('email', '==', emailBusca).limit(1).get();
-        if (!snapEmail.empty) {
-          if (snapEmail.docs[0].data()?.perfil === 'admin') {
-            console.warn('[Aprovações] Bloqueado: tentativa de alterar conta Admin.');
-            return false;
-          }
-          await snapEmail.docs[0].ref.set(payload, { merge: true });
-          return true;
-        }
-      } catch (err) {
-        console.error('[Aprovações] Falha ao buscar por email:', err);
-      }
-    }
-
-    if (barbId) {
-      try {
-        const snapBarb = await db.collection('usuarios').where('barbeiroId', '==', barbId).limit(1).get();
-        if (!snapBarb.empty) {
-          if (snapBarb.docs[0].data()?.perfil === 'admin') {
-            console.warn('[Aprovações] Bloqueado: tentativa de alterar conta Admin.');
-            return false;
-          }
-          await snapBarb.docs[0].ref.set(payload, { merge: true });
-          return true;
-        }
-      } catch (err) {
-        console.error('[Aprovações] Falha ao buscar por barbeiroId:', err);
-      }
-    }
-
-    console.warn('[Aprovações] Usuário não encontrado no Firestore para virar barbeiro:', { item, barbId });
     return false;
   }
 
@@ -290,7 +256,7 @@
       let contaAprovada = null;
 
       const atualizadas = contas.map((c) => {
-        if (!c || c.perfil === 'admin') return c;
+        if (!c || normalizar(c.perfil) === 'admin') return c;
         if (
           (item.uid && (c.firebaseUid === item.uid || c.id === item.uid)) ||
           normalizar(c.usuario).replace(/^@+/, '') === normalizar(item.usuario).replace(/^@+/, '') ||
@@ -321,7 +287,7 @@
 
       await atualizarBarbeiroNoFirestore(item, contaAprovada, expiraEm);
       if (window.NaReguaSync?.forcarSyncContas) {
-        window.NaReguaSync.forcarSyncContas();
+        await window.NaReguaSync.forcarSyncContas();
       }
     } catch (err) {
       console.error('[Aprovações] Erro ao aprovar solicitação:', err);
@@ -350,7 +316,7 @@
   function formatarData(ts) {
     if (!ts) return '-';
     try {
-      return new Date(Number(ts)).toLocaleDateString('pt-BR');
+      return new Date(Number(ts)).toLocaleDateString('pt-PT');
     } catch (_) {
       return '-';
     }
@@ -419,8 +385,8 @@
                       </span>
                       ${
                         liberado
-                          ? `<span style="color:#4ade80;font-weight:700;font-size:0.84rem;">🎉 ${item.mesesGratis} mês(es) grátis liberado(s)!${progresso > 0 ? ` (${progresso}/${META_INDICACOES} para o próximo)` : ''}</span>`
-                          : `<span style="font-size:0.8rem;color:var(--texto-secundario);">Falta ${META_INDICACOES - item.total} indicação aprovada para liberar 1 mês grátis.</span>`
+                          ? `<span style="color:#4ade80;font-weight:700;font-size:0.84rem;">🎉 ${item.mesesGratis} mês(es) grátis libertado(s)!${progresso > 0 ? ` (${progresso}/${META_INDICACOES} para o próximo)` : ''}</span>`
+                          : `<span style="font-size:0.8rem;color:var(--texto-secundario);">Falta ${META_INDICACOES - item.total} indicação aprovada para libertar 1 mês grátis.</span>`
                       }
                     </li>
                   `;

@@ -4,6 +4,7 @@
   const VALOR_PLANO_BARBEIRO = 25.90;
 
   let modoPagarDepois = false;
+  let modoForcado = null;
   let intervaloVerificacao = null;
   let geracaoPixAtivaToken = 0;
 
@@ -12,6 +13,28 @@
     const style = document.createElement('style');
     style.id = 'nr-fix-criar-conta';
     style.textContent = `
+      .nr-conta-subabas {
+        margin: 8px 0 10px !important;
+      }
+      .nr-conta-subabas-grid {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8px !important;
+      }
+      .nr-conta-subaba-btn {
+        padding: 10px 12px !important;
+        border-radius: 10px !important;
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        background: rgba(15, 23, 42, 0.55) !important;
+        color: #cbd5e1 !important;
+        font-weight: 700 !important;
+        cursor: pointer !important;
+      }
+      .nr-conta-subaba-btn.ativa {
+        border-color: #22c55e !important;
+        background: rgba(34, 197, 94, 0.18) !important;
+        color: #ffffff !important;
+      }
       #nrAvisoPlanoBarbeiro {
         padding: 10px 12px !important;
         border-radius: 10px !important;
@@ -20,16 +43,15 @@
         margin: 10px 0 6px !important;
         text-align: left !important;
       }
-      #nrAvisoPlanoBarbeiro.oculto-ux {
+      #nrAvisoPlanoBarbeiro.oculto-ux,
+      #nrCamposBarbeiroExtra.oculto-ux,
+      #nrWrapPagarDepois.oculto-ux {
         display: none !important;
       }
       #nrCamposBarbeiroExtra {
         display: grid !important;
         gap: 10px !important;
         margin: 6px 0 10px !important;
-      }
-      #nrCamposBarbeiroExtra.oculto-ux {
-        display: none !important;
       }
       .nr-indicacao-card {
         padding: 10px 12px !important;
@@ -48,13 +70,10 @@
         text-align: center !important;
         margin-top: 8px !important;
       }
-      #nrWrapPagarDepois.oculto-ux {
-        display: none !important;
-      }
       #btnPagarDepoisDiscreto {
         background: transparent !important;
         border: none !important;
-        color: rgba(255, 255, 255, 0.65) !important;
+        color: rgba(255, 255, 255, 0.72) !important;
         font-size: 0.8rem !important;
         text-decoration: underline !important;
         cursor: pointer !important;
@@ -113,19 +132,29 @@
     if (backdrop) backdrop.classList.add('oculto');
   }
 
-  function abaCriarContaAtiva(corpo) {
-    const authBox = corpo.querySelector('#authBox');
-    if (!authBox || authBox.classList.contains('oculto')) return false;
-    if (window.getComputedStyle(authBox).display === 'none') return false;
-
-    const botoes = Array.from(authBox.querySelectorAll('button'));
-    const abaCriar = botoes.find((b) => b.classList.contains('auth-aba') && texto(b) === 'criar conta');
-    if (abaCriar) return abaCriar.classList.contains('ativa');
-    return Boolean(
-      botoes.find((b) =>
-        /criar conta de cliente|solicitar conta de barbeiro|assinar plano barbeiro|pagar r\$/.test(texto(b))
-      )
+  function encontrarFormCadastro(corpo) {
+    return (
+      corpo.querySelector('#authForm') ||
+      corpo.querySelector('#authBox form') ||
+      corpo.querySelector('form')
     );
+  }
+
+  function abaCriarContaAtiva(corpo) {
+    const form = encontrarFormCadastro(corpo);
+    if (!form) return false;
+
+    const botoes = Array.from(corpo.querySelectorAll('button'));
+    const abaCriar = botoes.find((b) => b.classList.contains('auth-aba') && texto(b) === 'criar conta');
+    if (abaCriar && abaCriar.classList.contains('ativa')) return true;
+
+    const temBotaoCriar = botoes.some((b) =>
+      /criar conta de cliente|solicitar conta de barbeiro|assinar plano barbeiro|pagar r\$/.test(texto(b))
+    );
+    const temCampoNome = Boolean(
+      form.querySelector('input[placeholder*="nome" i], input[id*="nome" i], input[name*="nome" i]')
+    );
+    return temBotaoCriar || temCampoNome;
   }
 
   function encontrarCampo(form, regex) {
@@ -146,10 +175,9 @@
     return { input: null, span: null };
   }
 
-  function limparSobrasForaDoAuth(corpo) {
-    const authBox = corpo.querySelector('#authBox');
+  function limparSobrasForaDoForm(corpo, form) {
     corpo.querySelectorAll('.nr-conta-subabas, #nrAvisoPlanoBarbeiro, #nrCamposBarbeiroExtra, #nrWrapPagarDepois').forEach((el) => {
-      if (!authBox || !authBox.contains(el)) {
+      if (!form || !form.contains(el)) {
         el.remove();
       }
     });
@@ -186,9 +214,13 @@
   }
 
   async function verificarStatusPix(pagamentoId) {
-    const resp = await fetch(`${PIX_STATUS_URL}?id=${encodeURIComponent(pagamentoId)}`);
-    if (!resp.ok) return null;
-    return resp.json().catch(() => null);
+    try {
+      const resp = await fetch(`${PIX_STATUS_URL}?id=${encodeURIComponent(pagamentoId)}`);
+      if (!resp.ok) return null;
+      return await resp.json().catch(() => null);
+    } catch (_) {
+      return null;
+    }
   }
 
   function liberarContaComoBarbeiro({ nome, usuario, barbearia, zap, indicacao, solicitacaoId }) {
@@ -218,7 +250,7 @@
             perfil: 'barbeiro',
             barbeiroId: normalizar(sessao.barbeiroId || usuario),
             barbearia
-          });
+          }, { exigirIdAoEntrar: false });
         }
       }
     } catch (_) {}
@@ -320,13 +352,19 @@
         });
 
         if (dados.id) {
+          let falhasConsecutivas = 0;
           intervaloVerificacao = setInterval(async () => {
             if (tokenAtual !== geracaoPixAtivaToken || sessaoEhAdmin()) {
               pararVerificacao();
               return;
             }
             const st = await verificarStatusPix(dados.id);
-            if (!st) return;
+            if (!st) {
+              falhasConsecutivas += 1;
+              if (falhasConsecutivas >= 15) pararVerificacao();
+              return;
+            }
+            falhasConsecutivas = 0;
 
             if (st.status === 'approved') {
               pararVerificacao();
@@ -364,17 +402,12 @@
     const corpo = document.getElementById('corpoApp');
     if (!corpo) return;
 
-    limparSobrasForaDoAuth(corpo);
-    if (!abaCriarContaAtiva(corpo)) return;
+    const form = encontrarFormCadastro(corpo);
+    limparSobrasForaDoForm(corpo, form);
 
-    const authBox = corpo.querySelector('#authBox');
-    if (!authBox) return;
+    if (!form || !abaCriarContaAtiva(corpo)) return;
 
     corpo.querySelectorAll('.nr-cta-barbearia-box, #nrCtaLoginBox').forEach((el) => el.remove());
-
-    const form = authBox.querySelector('#authForm');
-    if (!form) return;
-
     esconderRestosDeComprovante(form);
 
     let subabas = form.querySelector('.nr-conta-subabas');
@@ -382,7 +415,7 @@
       subabas = document.createElement('div');
       subabas.className = 'nr-conta-subabas';
       subabas.innerHTML = `
-        <span class="nr-conta-subabas-titulo" style="display:block;margin-bottom:6px;">Tipo de conta</span>
+        <span class="nr-conta-subabas-titulo" style="display:block;margin-bottom:6px;font-size:0.82rem;font-weight:700;opacity:0.9;">Tipo de conta</span>
         <div class="nr-conta-subabas-grid">
           <button type="button" class="nr-conta-subaba-btn ativa" data-tipo="cliente">Cliente</button>
           <button type="button" class="nr-conta-subaba-btn" data-tipo="barbeiro">Barbeiro</button>
@@ -400,8 +433,6 @@
         <strong style="color:#4ade80;display:block;font-size:0.95rem;">Plano Barbeiro · ${formatarMoeda(VALOR_PLANO_BARBEIRO)} / 30 dias</strong>
         <small style="opacity:0.88;display:block;margin-top:2px;">Pagou agora? Já entra como <strong>Barbeiro</strong> automaticamente. Se preferir pagar depois, entra como <strong>Cliente</strong> até a aprovação.</small>
       `;
-      subabas.insertAdjacentElement('afterend', avisoPlano);
-    } else if (avisoPlano.previousElementSibling !== subabas) {
       subabas.insertAdjacentElement('afterend', avisoPlano);
     }
 
@@ -433,7 +464,7 @@
         /criar conta|solicitar conta|assinar plano|pagar r\$|cadastrar|registrar/.test(texto(b))
       );
 
-    if (btnSubmit) {
+    if (btnSubmit && extra.parentNode !== btnSubmit.parentNode) {
       btnSubmit.parentNode.insertBefore(extra, btnSubmit);
     }
 
@@ -509,7 +540,10 @@
     if (!subabas.dataset.nrBound) {
       subabas.dataset.nrBound = '1';
       subabas.querySelectorAll('.nr-conta-subaba-btn').forEach((btn) => {
-        btn.addEventListener('click', () => aplicarModo(btn.dataset.tipo));
+        btn.addEventListener('click', () => {
+          modoForcado = null;
+          aplicarModo(btn.dataset.tipo);
+        });
       });
     }
 
@@ -527,7 +561,9 @@
       });
     }
 
-    aplicarModo(form.dataset.nrModo === 'barbeiro' ? 'barbeiro' : 'cliente');
+    const tipoInicial = modoForcado || (form.dataset.nrModo === 'barbeiro' ? 'barbeiro' : 'cliente');
+    aplicarModo(tipoInicial);
+    modoForcado = null;
 
     if (!form.dataset.nrSubmitBound) {
       form.dataset.nrSubmitBound = '1';
@@ -572,16 +608,22 @@
             return;
           }
 
-          abrirModalPixCadastroBarbeiro({
-            nome,
-            usuario,
-            barbearia,
-            zap,
-            email,
-            cpf,
-            indicacao,
-            solicitacaoId
-          });
+          const payloadPix = { nome, usuario, barbearia, zap, email, cpf, indicacao, solicitacaoId };
+          const temAuthFirebase = Boolean(window.NaReguaCorpoDados?.obterAuthFirebase?.());
+
+          if (!temAuthFirebase) {
+            abrirModalPixCadastroBarbeiro(payloadPix);
+            return;
+          }
+
+          const aoCriarSucesso = () => {
+            document.removeEventListener('naregua:cadastro-sucesso', aoCriarSucesso);
+            abrirModalPixCadastroBarbeiro(payloadPix);
+          };
+          document.addEventListener('naregua:cadastro-sucesso', aoCriarSucesso, { once: true });
+          setTimeout(() => {
+            document.removeEventListener('naregua:cadastro-sucesso', aoCriarSucesso);
+          }, 8000);
         },
         true
       );
@@ -591,8 +633,15 @@
   let timer = null;
   function agendar() {
     clearTimeout(timer);
-    timer = setTimeout(aplicarTelaCriarConta, 80);
+    timer = setTimeout(aplicarTelaCriarConta, 60);
   }
+
+  window.NaReguaCriarConta = {
+    abrirModoBarbeiro: () => {
+      modoForcado = 'barbeiro';
+      agendar();
+    }
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', agendar);

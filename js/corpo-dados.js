@@ -75,7 +75,6 @@
   function usuarioParaEmailLogin(usuarioOuEmail) {
     const raw = String(usuarioOuEmail || '').trim().toLowerCase();
     if (!raw) return '';
-    // Mantém compatibilidade com contas antigas criadas com e-mail real
     if (raw.includes('@') && raw.includes('.')) return raw;
     const limpo = raw.replace(/^@+/, '').replace(/[^a-z0-9._-]/g, '');
     return limpo ? `${limpo}@naregua.app` : '';
@@ -102,13 +101,27 @@
     return String(valor || '').trim().toLowerCase().replace(/^@+/, '');
   }
 
+  function normalizarPerfil(valor) {
+    return String(valor || 'cliente').trim().toLowerCase();
+  }
+
+  function chaveUnicaConta(conta) {
+    const uid = String(conta?.firebaseUid || '').trim();
+    if (uid) return `uid:${uid}`;
+    const id = String(conta?.id || '').trim();
+    if (id) return `id:${id.toLowerCase()}`;
+    const user = normalizarUsuario(conta?.usuario || (conta?.email ? String(conta.email).split('@')[0] : ''));
+    return user ? `usr:${user}` : '';
+  }
+
   function normalizarContaValidade(conta) {
-    if (!conta || conta.perfil !== 'barbeiro') return conta;
+    if (!conta || normalizarPerfil(conta.perfil) !== 'barbeiro') return conta;
     const agora = Date.now();
     const criadoEm = Number(conta.criadoEm) || agora;
     const expiraEm = Number(conta.expiraEm) || criadoEm + DIAS_VALIDADE * MS_DIA;
     return {
       ...conta,
+      perfil: 'barbeiro',
       criadoEm,
       expiraEm,
       suspensa: expiraEm <= agora
@@ -210,19 +223,22 @@
     const excluidas = obterConjuntoExcluidas();
     const contasSalvas = lerJson(chaves.contas, []);
     const mapa = new Map();
+
     contasIniciais.forEach((c) => {
-      if (contaEstaExcluida(c, excluidas)) return;
-      const limpa = limparSenhaSeSincronizado(c);
-      const k = normalizarUsuario(limpa.usuario || limpa.id);
-      if (k) mapa.set(k, normalizarContaValidade({ ...limpa }));
+      if (!c || contaEstaExcluida(c, excluidas)) return;
+      const limpa = limparSenhaSeSincronizado({ ...c, perfil: normalizarPerfil(c.perfil) });
+      const k = chaveUnicaConta(limpa);
+      if (k) mapa.set(k, normalizarContaValidade(limpa));
     });
+
     if (Array.isArray(contasSalvas)) {
       contasSalvas.forEach((c) => {
         if (!c || contaEstaExcluida(c, excluidas)) return;
-        const limpa = limparSenhaSeSincronizado(c);
+        const perfil = normalizarPerfil(c.perfil);
+        const limpa = limparSenhaSeSincronizado({ ...c, perfil });
         const user = limpa.usuario || (limpa.email ? String(limpa.email).split('@')[0] : '');
-        const k = normalizarUsuario(user || limpa.id);
-        if (k) mapa.set(k, normalizarContaValidade({ ...limpa, usuario: user || k }));
+        const k = chaveUnicaConta({ ...limpa, usuario: user });
+        if (k) mapa.set(k, normalizarContaValidade({ ...limpa, usuario: user || limpa.usuario || '' }));
       });
     }
     return Array.from(mapa.values());
@@ -230,10 +246,18 @@
 
   function salvarContas(lista) {
     const excluidas = obterConjuntoExcluidas();
-    const limpas = (Array.isArray(lista) ? lista : [])
-      .filter((c) => c && !contaEstaExcluida(c, excluidas))
-      .map((c) => normalizarContaValidade(limparSenhaSeSincronizado(c)));
-    salvarJson(chaves.contas, limpas);
+    const mapa = new Map();
+
+    (Array.isArray(lista) ? lista : []).forEach((c) => {
+      if (!c || contaEstaExcluida(c, excluidas)) return;
+      const normalizada = normalizarContaValidade(
+        limparSenhaSeSincronizado({ ...c, perfil: normalizarPerfil(c.perfil) })
+      );
+      const k = chaveUnicaConta(normalizada);
+      if (k) mapa.set(k, normalizada);
+    });
+
+    salvarJson(chaves.contas, Array.from(mapa.values()));
     emitirEstado();
   }
 
@@ -252,14 +276,13 @@
     const idx = contas.findIndex(
       (c) =>
         (c.firebaseUid && c.firebaseUid === user.uid) ||
-        (c.email && normalizarEmail(c.email) === emailNorm) ||
-        contaBateUsuario(c, usuarioBase)
+        (c.email && normalizarEmail(c.email) === emailNorm)
     );
 
     const anterior = idx >= 0 ? contas[idx] : {};
     const perfilFinal = ehAdmin
       ? 'admin'
-      : (extras.perfil || anterior.perfil || 'barbeiro');
+      : normalizarPerfil(extras.perfil || anterior.perfil || 'barbeiro');
 
     const agora = Date.now();
     const contaEspelhada = normalizarContaValidade(
@@ -528,6 +551,7 @@
     removerSenhaDaConta,
     limparSenhaSeSincronizado,
     normalizarUsuario,
+    normalizarPerfil,
     normalizarContaValidade,
     lerJson,
     salvarJson,

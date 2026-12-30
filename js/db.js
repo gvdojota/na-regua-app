@@ -4,6 +4,7 @@
 
   const cacheMemoria = new Map();
   const listeners = new Map();
+  const callbacksPendentes = new Map();
 
   function obterFirestore() {
     if (window.NaReguaSync?.db) return window.NaReguaSync.db;
@@ -11,6 +12,14 @@
       return firebase.firestore();
     }
     return null;
+  }
+
+  function obterUsuarioAuth() {
+    return (
+      window.NaReguaSync?.auth?.currentUser ||
+      window.firebase?.auth?.()?.currentUser ||
+      null
+    );
   }
 
   function lerCacheLocal(chave, fallback = null) {
@@ -36,7 +45,7 @@
   async function ler(chave, fallback = null) {
     const local = lerCacheLocal(chave, fallback);
     const db = obterFirestore();
-    if (!db) return local;
+    if (!db || !obterUsuarioAuth()) return local;
 
     try {
       const doc = await db.collection(COLECAO).doc(chave).get();
@@ -54,10 +63,7 @@
   async function salvar(chave, valor) {
     escreverCacheLocal(chave, valor);
     const db = obterFirestore();
-    if (!db) return false;
-
-    const temAuth = window.firebase?.auth?.()?.currentUser;
-    if (!temAuth) return false;
+    if (!db || !obterUsuarioAuth()) return false;
 
     try {
       await db.collection(COLECAO).doc(chave).set(
@@ -75,9 +81,9 @@
     }
   }
 
-  function escutar(chave, callback) {
+  function anexarListener(chave, callback) {
     const db = obterFirestore();
-    if (!db || typeof callback !== 'function') return () => {};
+    if (!db || !obterUsuarioAuth()) return null;
 
     if (listeners.has(chave)) {
       try { listeners.get(chave)(); } catch (_) {}
@@ -104,11 +110,27 @@
       );
 
     listeners.set(chave, unsub);
+    return unsub;
+  }
+
+  function escutar(chave, callback) {
+    if (typeof callback !== 'function') return () => {};
+    callbacksPendentes.set(chave, callback);
+    anexarListener(chave, callback);
+
     return () => {
-      try { unsub(); } catch (_) {}
-      listeners.delete(chave);
+      callbacksPendentes.delete(chave);
+      if (listeners.has(chave)) {
+        try { listeners.get(chave)(); } catch (_) {}
+        listeners.delete(chave);
+      }
     };
   }
+
+  document.addEventListener('naregua:sessao-alterada', () => {
+    if (!obterUsuarioAuth()) return;
+    callbacksPendentes.forEach((cb, chave) => anexarListener(chave, cb));
+  });
 
   window.NaReguaDB = {
     colecao: COLECAO,

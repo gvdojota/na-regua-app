@@ -4,19 +4,24 @@
   if (!D || !M) return;
 
   let unsubscribePerfil = null;
+  let uidEscutado = null;
 
   function pararEscutaPerfil() {
     if (typeof unsubscribePerfil === 'function') {
       unsubscribePerfil();
       unsubscribePerfil = null;
     }
+    uidEscutado = null;
   }
 
   function escutarPerfilNaNuvem(uid) {
+    if (!uid) return;
+    if (uidEscutado === uid && typeof unsubscribePerfil === 'function') return;
     pararEscutaPerfil();
     const db = window.NaReguaSync?.db;
-    if (!db || !uid) return;
+    if (!db) return;
 
+    uidEscutado = uid;
     unsubscribePerfil = db.collection('usuarios').doc(uid).onSnapshot(
       (doc) => {
         if (!doc.exists) return;
@@ -24,10 +29,10 @@
         const sessaoAtual = D.obterSessao();
         if (!sessaoAtual || sessaoAtual.visitante) return;
 
-        const ehAdmin = uid === D.ADMIN_UID_FIREBASE || dados.perfil === 'admin';
+        const ehAdmin = uid === D.ADMIN_UID_FIREBASE || D.normalizarPerfil(dados.perfil) === 'admin';
         const perfilNuvem = ehAdmin
           ? 'admin'
-          : String(dados.perfil || sessaoAtual.perfil || 'cliente').trim().toLowerCase();
+          : D.normalizarPerfil(dados.perfil || sessaoAtual.perfil || 'cliente');
 
         const usuarioNuvem = D.normalizarUsuario(dados.usuario || sessaoAtual.usuario);
         const barbeiroIdNuvem =
@@ -60,11 +65,9 @@
           { uid, email: contaAtualizada.email, displayName: contaAtualizada.nome },
           contaAtualizada
         );
-        definirSessao(contaAtualizada, { syncAuth: false });
+        definirSessao(contaAtualizada, { syncAuth: false, exigirIdAoEntrar: false });
       },
-      () => {
-        // Silencioso caso não haja rede no momento
-      }
+      () => {}
     );
   }
 
@@ -131,6 +134,8 @@
 
   function definirSessao(sessao, opts = {}) {
     const syncAuth = opts.syncAuth !== false;
+    const exigirIdAoEntrar = opts.exigirIdAoEntrar !== false;
+
     if (sessao) {
       D.salvarJson(D.chaves.sessaoAtiva, D.removerSenhaDaConta(sessao));
       if (!sessao.visitante && sessao.firebaseUid) {
@@ -145,7 +150,7 @@
       } catch (_) {}
     }
 
-    if (sessao && sessao.perfil === 'cliente' && !sessao.visitante) {
+    if (sessao && sessao.perfil === 'cliente' && !sessao.visitante && exigirIdAoEntrar) {
       const temIdNaUrl = /[?&#](id|barbearia|barbeiro)=/i.test(window.location.href);
       if (!temIdNaUrl) {
         window.NaReguaEscolhaId?.marcarExigir?.(true);
@@ -315,6 +320,7 @@
           D.espelharContaAutenticadaNoEstado({ uid, email: emailAuth, displayName: nome }, novaConta);
         }
         if (erroEl) erroEl.textContent = '';
+        document.dispatchEvent(new CustomEvent('naregua:cadastro-sucesso', { detail: { uid, conta: novaConta } }));
         definirSessao(D.removerSenhaDaConta({ ...novaConta }));
         return;
       }
@@ -367,9 +373,7 @@
         } catch (_) {}
       }
 
-      const perfilFirestore = dadosFirestore?.perfil
-        ? String(dadosFirestore.perfil).trim().toLowerCase()
-        : null;
+      const perfilFirestore = dadosFirestore?.perfil ? D.normalizarPerfil(dadosFirestore.perfil) : null;
 
       const contaBase = contaExistente || {
         id: uidFirebase || `usr-${Date.now()}`,
@@ -389,7 +393,7 @@
 
       const perfilFinal = ehAdmin
         ? 'admin'
-        : (perfilFirestore || contaFinal.perfil || 'cliente');
+        : (perfilFirestore || D.normalizarPerfil(contaFinal.perfil) || 'cliente');
 
       if (perfilFinal === 'barbeiro') {
         const val = D.normalizarContaValidade(contaFinal);
@@ -484,10 +488,10 @@
       } catch (_) {}
     }
 
-    const ehAdmin = user.uid === D.ADMIN_UID_FIREBASE || dadosDoc?.perfil === 'admin';
+    const ehAdmin = user.uid === D.ADMIN_UID_FIREBASE || D.normalizarPerfil(dadosDoc?.perfil) === 'admin';
     const perfilFinal = ehAdmin
       ? 'admin'
-      : String(dadosDoc?.perfil || sessao?.perfil || 'cliente').trim().toLowerCase();
+      : D.normalizarPerfil(dadosDoc?.perfil || sessao?.perfil || 'cliente');
 
     const base = {
       ...(sessao && !sessao.visitante ? sessao : {}),
@@ -500,7 +504,10 @@
     };
 
     const espelhada = D.espelharContaAutenticadaNoEstado(user, base) || base;
-    definirSessao(D.removerSenhaDaConta({ ...espelhada, perfil: perfilFinal }), { syncAuth: false });
+    definirSessao(D.removerSenhaDaConta({ ...espelhada, perfil: perfilFinal }), {
+      syncAuth: false,
+      exigirIdAoEntrar: !sessao
+    });
   });
 
   if (document.readyState === 'loading') {

@@ -7,6 +7,7 @@
   let formNovoAberto = false;
   let filtroTipo = 'todos';
   let clienteExpandidoId = null;
+  let filaHistorico = Promise.resolve();
 
   function lerJson(chave, fallback) {
     if (window.NaReguaDB?.lerCacheLocal) {
@@ -28,6 +29,17 @@
     try {
       localStorage.setItem(chave, JSON.stringify(valor));
     } catch (_) {}
+  }
+
+  function atualizarHistoricoSeguro(mutador) {
+    filaHistorico = filaHistorico.then(() => {
+      const atual = lerJson(CHAVE_HISTORICO, []);
+      const base = Array.isArray(atual) ? atual : [];
+      const proximo = mutador(base);
+      salvarJson(CHAVE_HISTORICO, (Array.isArray(proximo) ? proximo : base).slice(0, 300));
+      document.dispatchEvent(new CustomEvent('naregua:estado-alterado'));
+    });
+    return filaHistorico;
   }
 
   function normId(v) {
@@ -126,19 +138,12 @@
     return (Array.isArray(todos) ? todos : []).filter((h) => normId(h.barbeiroId) === id);
   }
 
-  function salvarHistoricoCompleto(lista) {
-    salvarJson(CHAVE_HISTORICO, (Array.isArray(lista) ? lista : []).slice(0, 300));
-    document.dispatchEvent(new CustomEvent('naregua:estado-alterado'));
-  }
-
   function buscarPlanoPorCliente(barbeiroId, nomeCliente, cpfCliente = '') {
     const planos = obterClientesPlanos(barbeiroId);
     const cpfLimpo = limparCpf(cpfCliente);
 
     if (cpfLimpo.length === 11) {
-      const porCpf = planos.find((p) => limparCpf(p.cpf) === cpfLimpo);
-      if (porCpf) return porCpf;
-      return null;
+      return planos.find((p) => limparCpf(p.cpf) === cpfLimpo) || null;
     }
 
     const alvo = normNome(nomeCliente);
@@ -661,33 +666,35 @@
         });
 
         container.querySelectorAll('[data-fin-quitar]').forEach((btn) => {
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', async () => {
             const planoId = btn.dataset.finQuitar;
             const nomeExib = btn.dataset.finQuitarNome || 'cliente';
             const planoAlvo = obterClientesPlanos(barbeiroId).find((p) => p.id === planoId);
             if (!planoAlvo) return;
             if (!window.confirm(`Marcar todos os cortes pendentes de "${nomeExib}" como PAGOS?`)) return;
-            const todos = lerJson(CHAVE_HISTORICO, []);
-            const atualizados = todos.map((h) => {
-              if (normId(h.barbeiroId) === normId(barbeiroId) && cortePertenceAoPlano(h, planoAlvo)) {
-                return { ...h, statusPagamento: 'pago' };
-              }
-              return h;
-            });
-            salvarHistoricoCompleto(atualizados);
+            await atualizarHistoricoSeguro((todos) =>
+              todos.map((h) => {
+                if (normId(h.barbeiroId) === normId(barbeiroId) && cortePertenceAoPlano(h, planoAlvo)) {
+                  return { ...h, statusPagamento: 'pago' };
+                }
+                return h;
+              })
+            );
             aoAtualizar();
             mostrarToast(`Pendências de "${nomeExib}" quitadas!`);
           });
         });
 
         container.querySelectorAll('[data-fin-pagar-item]').forEach((btn) => {
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', async () => {
             const itemId = btn.dataset.finPagarItem;
-            const todos = lerJson(CHAVE_HISTORICO, []);
-            const idx = todos.findIndex((h) => h.id === itemId);
-            if (idx === -1) return;
-            todos[idx] = { ...todos[idx], statusPagamento: 'pago' };
-            salvarHistoricoCompleto(todos);
+            await atualizarHistoricoSeguro((todos) => {
+              const idx = todos.findIndex((h) => h.id === itemId);
+              if (idx === -1) return todos;
+              const copia = [...todos];
+              copia[idx] = { ...copia[idx], statusPagamento: 'pago' };
+              return copia;
+            });
             aoAtualizar();
             mostrarToast('Corte marcado como pago!');
           });

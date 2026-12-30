@@ -12,6 +12,10 @@
   }
 
   function lerFila() {
+    if (window.NaReguaDB?.lerCacheLocal) {
+      const cached = window.NaReguaDB.lerCacheLocal(CHAVE_FILA, null);
+      if (Array.isArray(cached)) return cached;
+    }
     try {
       const raw = localStorage.getItem(CHAVE_FILA);
       const parsed = raw ? JSON.parse(raw) : [];
@@ -174,6 +178,7 @@
   }
 
   document.addEventListener(EVENTO_FILA, agendar);
+  document.addEventListener('naregua:db-atualizado', agendar);
   document.addEventListener('naregua:estado-alterado', agendar);
   document.addEventListener('naregua:sessao-alterada', agendar);
   document.addEventListener('naregua:id-barbearia-confirmado', agendar);
