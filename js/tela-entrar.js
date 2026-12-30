@@ -79,15 +79,17 @@
     `;
 
     wrap.querySelector('.nr-btn-ir-barbeiro')?.addEventListener('click', () => {
+      window.NaReguaCriarConta?.abrirModoBarbeiro?.();
       const abaCriar = Array.from(corpo.querySelectorAll('button')).find(
         (b) => texto(b) === 'criar conta'
       );
       if (abaCriar) abaCriar.click();
 
       setTimeout(() => {
+        window.NaReguaCriarConta?.abrirModoBarbeiro?.();
         const subabaBarb = corpo.querySelector('.nr-conta-subaba-btn[data-tipo="barbeiro"]');
         if (subabaBarb) subabaBarb.click();
-      }, 160);
+      }, 150);
     });
 
     boxLogin.appendChild(wrap);
