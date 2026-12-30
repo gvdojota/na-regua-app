@@ -78,14 +78,6 @@
     return Boolean(usuarioAutenticado);
   }
 
-  function temUidFirebase(c) {
-    if (typeof window.NaReguaFirebaseGuard?.temUidFirebase === 'function') {
-      return window.NaReguaFirebaseGuard.temUidFirebase(c);
-    }
-    if (!c || c.syncFirebase === false) return false;
-    return Boolean(String(c.firebaseUid || c.id || '').trim());
-  }
-
   function obterExcluidasSet() {
     try {
       const raw = JSON.parse(localStorage.getItem(CHAVE_EXCLUIDAS) || '[]');
@@ -100,14 +92,25 @@
   }
 
   function gravarCacheContas(lista) {
+    const excluidas = obterExcluidasSet();
     const normalizada = (Array.isArray(lista) ? lista : [])
-      .filter((c) => c && temUidFirebase(c))
+      .filter((c) => {
+        if (!c) return false;
+        const uid = String(c.firebaseUid || c.id || '').trim().toLowerCase();
+        const usr = String(c.usuario || '').trim().toLowerCase();
+        if (!uid) return false;
+        if (excluidas.has(uid) || (usr && excluidas.has(usr))) return false;
+        return true;
+      })
       .map((c) => ({
         ...c,
-        perfil: String(c.perfil || 'cliente').trim().toLowerCase(),
+        id: String(c.firebaseUid || c.id || '').trim(),
         firebaseUid: String(c.firebaseUid || c.id || '').trim(),
+        perfil: String(c.perfil || 'cliente').trim().toLowerCase(),
         syncFirebase: true
       }));
+
+    console.log('[NaReguaSync] Contas carregadas do Firestore:', normalizada.length, normalizada);
 
     const serializada = JSON.stringify(normalizada);
     const atual = localStorage.getItem(CHAVE_CONTAS);
@@ -135,9 +138,7 @@
   function pararListener(chave) {
     const unsub = listenersAtivos.get(chave);
     if (typeof unsub === 'function') {
-      try {
-        unsub();
-      } catch (_) {}
+      try { unsub(); } catch (_) {}
     }
     listenersAtivos.delete(chave);
   }
@@ -205,7 +206,7 @@
       const contas = JSON.parse(contasRaw || '[]');
       if (!Array.isArray(contas)) return;
       const lojasPublicas = contas
-        .filter((c) => c && String(c.perfil || '').toLowerCase() === 'barbeiro' && temUidFirebase(c))
+        .filter((c) => c && String(c.perfil || '').toLowerCase() === 'barbeiro')
         .map((c) => ({
           id: String(c.barbeiroId || c.usuario || c.id || '').trim().toLowerCase(),
           nome: c.barbearia || c.nome || c.usuario || 'Barbearia',
@@ -227,10 +228,10 @@
     try {
       const snap = await db.collection('usuarios').get();
       const contasDaNuvem = snap.docs.map((doc) => ({
+        ...doc.data(),
         id: doc.id,
         firebaseUid: doc.id,
-        syncFirebase: true,
-        ...doc.data()
+        syncFirebase: true
       }));
       fonteUsuariosAtiva = true;
       gravarCacheContas(contasDaNuvem);
@@ -335,10 +336,10 @@
       (snapshot) => {
         fonteUsuariosAtiva = true;
         const contasDaNuvem = snapshot.docs.map((doc) => ({
+          ...doc.data(),
           id: doc.id,
           firebaseUid: doc.id,
-          syncFirebase: true,
-          ...doc.data()
+          syncFirebase: true
         }));
         gravarCacheContas(contasDaNuvem);
       },
