@@ -92,15 +92,11 @@
   }
 
   function gravarCacheContas(lista) {
-    const excluidas = obterExcluidasSet();
     const normalizada = (Array.isArray(lista) ? lista : [])
       .filter((c) => {
         if (!c) return false;
-        const uid = String(c.firebaseUid || c.id || '').trim().toLowerCase();
-        const usr = String(c.usuario || '').trim().toLowerCase();
-        if (!uid) return false;
-        if (excluidas.has(uid) || (usr && excluidas.has(usr))) return false;
-        return true;
+        const uid = String(c.firebaseUid || c.id || '').trim();
+        return Boolean(uid);
       })
       .map((c) => ({
         ...c,
@@ -138,7 +134,9 @@
   function pararListener(chave) {
     const unsub = listenersAtivos.get(chave);
     if (typeof unsub === 'function') {
-      try { unsub(); } catch (_) {}
+      try {
+        unsub();
+      } catch (_) {}
     }
     listenersAtivos.delete(chave);
   }
