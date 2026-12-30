@@ -46,13 +46,17 @@
     const corpo = document.getElementById('corpoApp');
     if (!corpo || !abaEntrarAtiva(corpo)) return;
 
-    // Remove qualquer resto da aba Criar Conta que possa vazar para a aba Entrar
     corpo
       .querySelectorAll('.nr-conta-subabas, #nrAvisoPlanoBarbeiro, #nrWrapPagarDepois')
       .forEach((el) => el.remove());
     corpo
       .querySelectorAll('#nrCamposBarbeiroExtra')
       .forEach((el) => el.classList.add('oculto-ux'));
+
+    const submitBtn = document.getElementById('authSubmit');
+    if (submitBtn && texto(submitBtn) !== 'entrar na conta') {
+      submitBtn.textContent = 'Entrar na Conta';
+    }
 
     const btnVisitante = Array.from(corpo.querySelectorAll('button')).find((b) =>
       texto(b).includes('entrar como visitante')

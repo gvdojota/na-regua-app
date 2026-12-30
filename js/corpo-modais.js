@@ -130,6 +130,118 @@
     });
   }
 
+  function abrirModalVirarBarbeiro(sessao) {
+    let backdrop = document.getElementById('modalVirarBarbeiro');
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.id = 'modalVirarBarbeiro';
+      backdrop.className = 'modal-conta-backdrop oculto';
+      document.body.appendChild(backdrop);
+    }
+
+    const fechar = () => backdrop.classList.add('oculto');
+
+    backdrop.innerHTML = `
+      <div class="modal-conta-card" role="dialog" aria-modal="true" aria-label="Virar Barbeiro">
+        <div class="modal-conta-topo">
+          <h2>💈 Virar Barbeiro</h2>
+          <button type="button" id="btnFecharVirarBarbX" class="btn-acao-sm btn-editar">✕</button>
+        </div>
+        <p style="font-size:0.86rem;opacity:0.85;margin-top:4px;">
+          Plano Barbeiro: <strong>R$ 25,90 / 30 dias</strong>. Após o pagamento via PIX, a sua conta é promovida automaticamente!
+        </p>
+        <form id="formVirarBarbeiro" class="auth-form" style="margin-top:10px;">
+          <label class="auth-campo">
+            <span>Nome da barbearia *</span>
+            <input type="text" id="virarBarbNome" required placeholder="ex: Barbearia da Ashley" />
+          </label>
+          <label class="auth-campo">
+            <span>ID da barbearia (link) *</span>
+            <input type="text" id="virarBarbId" required placeholder="ex: barbearia-da-ashley" />
+          </label>
+          <div id="virarBarbMsg" class="auth-erro"></div>
+          <div class="conta-acoes-stack" style="margin-top:8px;">
+            <button type="submit" id="btnGerarPixVirarBarb" class="auth-submit">Pagar R$ 25,90 via PIX</button>
+            <button type="button" id="btnCancelarVirarBarb" class="auth-aba">Cancelar</button>
+          </div>
+        </form>
+        <div id="areaQrVirarBarb" style="text-align:center;margin-top:12px;"></div>
+      </div>
+    `;
+
+    backdrop.classList.remove('oculto');
+    backdrop.querySelector('#btnFecharVirarBarbX')?.addEventListener('click', fechar);
+    backdrop.querySelector('#btnCancelarVirarBarb')?.addEventListener('click', fechar);
+    backdrop.onclick = (ev) => {
+      if (ev.target === backdrop) fechar();
+    };
+
+    backdrop.querySelector('#formVirarBarbeiro')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const nomeBarbearia = backdrop.querySelector('#virarBarbNome')?.value.trim();
+      const barbeiroId = backdrop.querySelector('#virarBarbId')?.value.trim();
+      const msgEl = backdrop.querySelector('#virarBarbMsg');
+      const areaQr = backdrop.querySelector('#areaQrVirarBarb');
+      const btn = backdrop.querySelector('#btnGerarPixVirarBarb');
+
+      if (!nomeBarbearia || !barbeiroId) {
+        if (msgEl) msgEl.textContent = 'Preencha o nome e o ID da barbearia.';
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Gerando PIX...';
+      }
+      if (msgEl) msgEl.textContent = '';
+
+      try {
+        const resposta = await fetch('https://na-regua-pix-api-v1.vercel.app/api/criar-pix', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            uid: sessao.firebaseUid || sessao.id,
+            email: sessao.email || 'cliente@naregua.app',
+            nomeBarbearia,
+            barbeiroId
+          })
+        });
+
+        const dados = await resposta.json().catch(() => ({}));
+        if (!resposta.ok) {
+          throw new Error(dados.erro || 'Não foi possível gerar o PIX.');
+        }
+
+        const img = dados.qrCodeBase64
+          ? `<img src="data:image/png;base64,${dados.qrCodeBase64}" alt="QR Code PIX" style="width:200px;height:200px;border-radius:12px;background:#fff;padding:8px;margin:8px auto;display:block;" />`
+          : '';
+
+        if (areaQr) {
+          areaQr.innerHTML = `
+            ${img}
+            <textarea readonly rows="3" style="width:100%;font-size:0.78rem;padding:8px;border-radius:8px;border:1px solid var(--borda-suave);background:rgba(0,0,0,0.2);color:inherit;">${dados.copiaECola || ''}</textarea>
+            <button type="button" id="btnCopiarPixVirarBarb" class="auth-submit" style="margin-top:8px;">Copiar código PIX</button>
+            <p style="font-size:0.8rem;opacity:0.8;margin-top:8px;">Assim que você pagar, esta tela muda automaticamente para o painel de Barbeiro!</p>
+          `;
+          areaQr.querySelector('#btnCopiarPixVirarBarb')?.addEventListener('click', async () => {
+            try {
+              await navigator.clipboard.writeText(dados.copiaECola || '');
+              const btnCopiar = areaQr.querySelector('#btnCopiarPixVirarBarb');
+              if (btnCopiar) btnCopiar.textContent = 'Código PIX copiado!';
+            } catch (_) {}
+          });
+        }
+        if (btn) btn.textContent = 'PIX gerado!';
+      } catch (err) {
+        if (msgEl) msgEl.textContent = err.message || 'Erro ao gerar PIX.';
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Pagar R$ 25,90 via PIX';
+        }
+      }
+    });
+  }
+
   function abrirContaModal() {
     const sessao = D.obterSessao();
     if (!sessao) return;
@@ -179,6 +291,11 @@
 
           <div class="conta-acoes-stack">
             <button type="submit" class="auth-submit">💾 Salvar Perfil</button>
+            ${
+              sessao.perfil === 'cliente' && !sessao.visitante
+                ? `<button type="button" id="btnVirarBarbeiroModal" class="auth-aba" style="color:#4ade80;border-color:rgba(74,222,128,0.45);">💈 Virar Barbeiro (R$ 25,90 / 30 dias)</button>`
+                : ''
+            }
             <div class="conta-linha-dupla">
               <button type="button" id="btnSairContaModal" class="auth-aba">🚪 Sair</button>
               <button type="button" id="btnFecharContaModal" class="auth-aba">Fechar</button>
@@ -212,6 +329,11 @@
     backdrop.querySelector('#btnFecharContaModal')?.addEventListener('click', fechar);
     backdrop.addEventListener('click', (ev) => {
       if (ev.target === backdrop) fechar();
+    });
+
+    backdrop.querySelector('#btnVirarBarbeiroModal')?.addEventListener('click', () => {
+      fechar();
+      abrirModalVirarBarbeiro(sessao);
     });
 
     backdrop.querySelector('#btnSairContaModal')?.addEventListener('click', () => {
@@ -683,6 +805,7 @@
 
   window.NaReguaCorpoModais = {
     abrirModalEsqueciSenha,
+    abrirModalVirarBarbeiro,
     renderizarModoTv,
     abrirContaModal,
     renderizarPaineisComuns
