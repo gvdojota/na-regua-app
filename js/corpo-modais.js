@@ -200,6 +200,8 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            valor: 25.9,
+            descricao: 'Plano Barbeiro Na Régua (30 dias)',
             uid: sessao.firebaseUid || sessao.id,
             email: sessao.email || 'cliente@naregua.app',
             nomeBarbearia,
@@ -209,23 +211,26 @@
 
         const dados = await resposta.json().catch(() => ({}));
         if (!resposta.ok) {
-          throw new Error(dados.erro || 'Não foi possível gerar o PIX.');
+          throw new Error(dados.erro || dados.message || 'Não foi possível gerar o PIX.');
         }
 
-        const img = dados.qrCodeBase64
-          ? `<img src="data:image/png;base64,${dados.qrCodeBase64}" alt="QR Code PIX" style="width:200px;height:200px;border-radius:12px;background:#fff;padding:8px;margin:8px auto;display:block;" />`
+        const qrBase64 = dados.qrCodeBase64 || dados.qr_code_base64 || '';
+        const copiaCola = dados.copiaECola || dados.qr_code || '';
+
+        const img = qrBase64
+          ? `<img src="data:image/png;base64,${qrBase64}" alt="QR Code PIX" style="width:200px;height:200px;border-radius:12px;background:#fff;padding:8px;margin:8px auto;display:block;" />`
           : '';
 
         if (areaQr) {
           areaQr.innerHTML = `
             ${img}
-            <textarea readonly rows="3" style="width:100%;font-size:0.78rem;padding:8px;border-radius:8px;border:1px solid var(--borda-suave);background:rgba(0,0,0,0.2);color:inherit;">${dados.copiaECola || ''}</textarea>
+            <textarea readonly rows="3" style="width:100%;font-size:0.78rem;padding:8px;border-radius:8px;border:1px solid var(--borda-suave);background:rgba(0,0,0,0.2);color:inherit;">${copiaCola}</textarea>
             <button type="button" id="btnCopiarPixVirarBarb" class="auth-submit" style="margin-top:8px;">Copiar código PIX</button>
             <p style="font-size:0.8rem;opacity:0.8;margin-top:8px;">Assim que você pagar, esta tela muda automaticamente para o painel de Barbeiro!</p>
           `;
           areaQr.querySelector('#btnCopiarPixVirarBarb')?.addEventListener('click', async () => {
             try {
-              await navigator.clipboard.writeText(dados.copiaECola || '');
+              await navigator.clipboard.writeText(copiaCola);
               const btnCopiar = areaQr.querySelector('#btnCopiarPixVirarBarb');
               if (btnCopiar) btnCopiar.textContent = 'Código PIX copiado!';
             } catch (_) {}
