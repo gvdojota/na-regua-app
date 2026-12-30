@@ -190,6 +190,93 @@
     salvarFila(filtrada);
   }
 
+  function renderizarBannerInstalarApp() {
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const isStandalone =
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+
+    if (isStandalone) return '';
+
+    return `
+      <article class="cartao-corpo nr-banner-app" id="bannerInstalarApp">
+        <div class="nr-banner-app-topo">
+          <div class="nr-banner-app-info">
+            <span class="nr-banner-badge">📲 App Oficial</span>
+            <h3>Instale o Na Régua no celular</h3>
+            <p>${
+              isIOS
+                ? 'No iPhone, adicione à Tela de Início para abrir como aplicativo.'
+                : 'Baixe o APK direto no Android ou veja como instalar no iPhone.'
+            }</p>
+          </div>
+        </div>
+        <div class="nr-banner-app-acoes">
+          ${
+            isIOS
+              ? `<button type="button" id="btnAbrirGuiaIos" class="auth-submit nr-btn-banner">
+                   🍎 Como instalar no iPhone
+                 </button>`
+              : `<a href="./downloads/na-regua.apk" download="NaRegua.apk" class="auth-submit nr-btn-banner" style="text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">
+                   🤖 Baixar APK (Android)
+                 </a>
+                 <button type="button" id="btnAbrirGuiaIos" class="btn-acao-sm btn-editar nr-btn-banner-sec">
+                   🍎 Tenho iPhone
+                 </button>`
+          }
+        </div>
+      </article>
+    `;
+  }
+
+  function abrirModalGuiaIos() {
+    let backdrop = document.getElementById('modalGuiaIos');
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.id = 'modalGuiaIos';
+      backdrop.className = 'modal-conta-backdrop oculto';
+      document.body.appendChild(backdrop);
+    }
+
+    backdrop.innerHTML = `
+      <div class="modal-conta-card" role="dialog" aria-modal="true" aria-label="Como instalar no iPhone">
+        <div class="modal-conta-topo">
+          <h2>Instalar no iPhone (iOS)</h2>
+          <button type="button" id="btnFecharGuiaIosX" class="btn-acao-sm btn-editar">✕</button>
+        </div>
+        <div class="nr-guia-ios-passos">
+          <div class="nr-guia-passo">
+            <strong>1. Abra no Safari</strong>
+            <span>Esse passo a passo funciona no navegador <b>Safari</b> do iPhone.</span>
+          </div>
+          <div class="nr-guia-passo">
+            <strong>2. Toque em Compartilhar</strong>
+            <span>Toque no ícone de compartilhar (quadrado com seta para cima ⬆️) na barra inferior.</span>
+          </div>
+          <div class="nr-guia-passo">
+            <strong>3. Adicionar à Tela de Início</strong>
+            <span>Role as opções e toque em <b>"Adicionar à Tela de Início"</b>.</span>
+          </div>
+          <div class="nr-guia-passo">
+            <strong>4. Confirmar</strong>
+            <span>Toque em <b>"Adicionar"</b> no canto superior direito. Pronto, o ícone do <b>Na Régua</b> vai aparecer junto aos seus apps!</span>
+          </div>
+        </div>
+        <div class="conta-acoes-stack" style="margin-top:14px;">
+          <button type="button" id="btnFecharGuiaIosBtn" class="auth-submit">Entendi</button>
+        </div>
+      </div>
+    `;
+
+    backdrop.classList.remove('oculto');
+    const fechar = () => backdrop.classList.add('oculto');
+    backdrop.querySelector('#btnFecharGuiaIosX')?.addEventListener('click', fechar);
+    backdrop.querySelector('#btnFecharGuiaIosBtn')?.addEventListener('click', fechar);
+    backdrop.addEventListener('click', (ev) => {
+      if (ev.target === backdrop) fechar();
+    });
+  }
+
   async function gerarPagamentoPixMercadoPago({ valor, descricao, email, referencia }) {
     const resposta = await fetch(PIX_API_URL, {
       method: 'POST',
@@ -333,7 +420,6 @@
         ${
           resumo.totalPendente > 0
             ? `<div style="display:grid;gap:8px;margin-top:10px;">
-                 <button type="button" id="btnGerarPixMpPlano" class="auth-submit" data-valor-plano="${resumo.totalPendente}">Gerar PIX Mercado Pago (${formatarMoeda(resumo.totalPendente)})</button>
                  <button type="button" id="btnCopiarPixPlanoCliente" class="btn-chamar" style="width:100%;">Copiar chave PIX da loja</button>
                </div>`
             : ''
@@ -344,11 +430,13 @@
 
   function renderizarSemLojaAtiva(sec) {
     sec.innerHTML = `
+      ${renderizarBannerInstalarApp()}
       <article class="cartao-corpo">
         <h2>Nenhuma loja ativa</h2>
         <p>No momento não há nenhuma barbearia ativa para check-in ou fila.</p>
       </article>
     `;
+    document.getElementById('btnAbrirGuiaIos')?.addEventListener('click', abrirModalGuiaIos);
   }
 
   function renderizarCardsServicosCliente(lista, ativoId, desabilitado) {
@@ -385,6 +473,7 @@
     const servicoPadrao = SERVICOS[0] || SERVICOS_FALLBACK[0];
 
     sec.innerHTML = `
+      ${renderizarBannerInstalarApp()}
       ${cardPlanoHtml}
 
       <article class="cartao-corpo">
@@ -483,7 +572,7 @@
             <button type="button" id="btnBaixarQrCliente" class="btn-acao-sm btn-editar">Baixar QR</button>
           </div>
         </div>
-        <p>Pague rápido escaneando o QR Code, copiando a chave ou gerando um PIX automático pelo Mercado Pago.</p>
+        <p>Pague rápido escaneando o QR Code ou copiando a chave PIX da barbearia.</p>
         <div class="cliente-pix-box">
           <canvas id="canvasQrClienteCheckin" width="220" height="220" class="cliente-pix-qr"></canvas>
           <img
@@ -497,13 +586,12 @@
             ${pix.tipo ? `<small style="display:block;color:var(--texto-secundario);">Tipo: ${pix.tipo}</small>` : ''}
             <span class="cliente-pix-chave" id="pixChaveTexto">${pix.chave || 'Chave não cadastrada'}</span>
             <button type="button" id="btnCopiarPix" class="btn-chamar">Copiar chave PIX</button>
-            <button type="button" id="btnGerarPixMercadoPago" class="auth-submit" style="margin-top:8px;width:100%;">
-              Gerar PIX Mercado Pago
-            </button>
           </div>
         </div>
       </article>
     `;
+
+    document.getElementById('btnAbrirGuiaIos')?.addEventListener('click', abrirModalGuiaIos);
 
     const acordeaoServ = document.getElementById('acordeaoServicosCliente');
     const btnToggleServ = document.getElementById('btnToggleServicosCliente');
@@ -558,31 +646,6 @@
       catalogoAtivo = 'fila';
       window.NaReguaRodape?.ativarAba?.('aba-cliente', { catalogo: 'fila' });
       renderizarCliente();
-    });
-
-    document.getElementById('btnGerarPixMpPlano')?.addEventListener('click', (ev) => {
-      const valorPlano = Number(ev.currentTarget?.dataset?.valorPlano || 0);
-      if (valorPlano <= 0) return;
-      abrirModalPixMercadoPago({
-        valor: valorPlano,
-        descricao: `Acerto Clube Mensalista · ${barbeiroObj.nome}`,
-        email: sessao?.email || 'cliente@naregua.app',
-        referencia: `plano-${barbeiroObj.id}-${sessao?.id || Date.now()}`
-      });
-    });
-
-    document.getElementById('btnGerarPixMercadoPago')?.addEventListener('click', () => {
-      const servId = hiddenServ?.value || servicoPadrao.id;
-      const servObj = registroAtual
-        ? { nome: registroAtual.servicoNome, preco: Number(registroAtual.preco || 30) }
-        : SERVICOS.find((s) => s.id === servId) || servicoPadrao;
-
-      abrirModalPixMercadoPago({
-        valor: Number(servObj.preco || 30),
-        descricao: `${servObj.nome} · ${barbeiroObj.nome}`,
-        email: sessao?.email || 'cliente@naregua.app',
-        referencia: `corte-${barbeiroObj.id}-${sessao?.id || Date.now()}`
-      });
     });
 
     document.getElementById('btnCopiarPixPlanoCliente')?.addEventListener('click', async () => {
@@ -914,6 +977,7 @@
   window.NaReguaCliente = {
     renderizar: renderizarCliente,
     gerarPixMercadoPago: abrirModalPixMercadoPago,
+    abrirGuiaIos: abrirModalGuiaIos,
     definirCatalogo: (cat) => {
       catalogoAtivo = cat === 'fila' ? 'fila' : 'checkin';
       renderizarCliente();

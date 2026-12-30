@@ -91,12 +91,14 @@
 
       try {
         await auth.sendPasswordResetEmail(email);
+        window.NaReguaSons?.tocar('sucesso');
         if (msgEl) {
           msgEl.style.color = '#4ade80';
           msgEl.textContent = 'Link enviado! Verifique a caixa de entrada e o spam.';
         }
         setTimeout(fechar, 1400);
       } catch (_) {
+        window.NaReguaSons?.tocar('erro');
         if (msgEl) {
           msgEl.style.color = '#f87171';
           msgEl.textContent = 'Não foi possível enviar. Verifique se o e-mail está correto.';
@@ -208,6 +210,7 @@
       const btn = backdrop.querySelector('#btnGerarPixVirarBarb');
 
       if (!nomeBarbearia || !barbeiroId) {
+        window.NaReguaSons?.tocar('erro');
         if (msgEl) msgEl.textContent = 'Preencha o nome e o ID da barbearia.';
         return;
       }
@@ -237,6 +240,8 @@
           throw new Error(dados.erro || dados.message || 'Não foi possível gerar o PIX.');
         }
 
+        window.NaReguaSons?.tocar('sucesso');
+
         const qrBase64 = dados.qrCodeBase64 || dados.qr_code_base64 || '';
         const copiaCola = dados.copiaECola || dados.qr_code || '';
 
@@ -254,6 +259,7 @@
           areaQr.querySelector('#btnCopiarPixVirarBarb')?.addEventListener('click', async () => {
             try {
               await navigator.clipboard.writeText(copiaCola);
+              window.NaReguaSons?.tocar('entrar');
               const btnCopiar = areaQr.querySelector('#btnCopiarPixVirarBarb');
               if (btnCopiar) btnCopiar.textContent = 'Código PIX copiado!';
             } catch (_) {}
@@ -261,6 +267,7 @@
         }
         if (btn) btn.textContent = 'PIX gerado!';
       } catch (err) {
+        window.NaReguaSons?.tocar('erro');
         if (msgEl) msgEl.textContent = err.message || 'Erro ao gerar PIX.';
         if (btn) {
           btn.disabled = false;
@@ -381,6 +388,7 @@
       const msgEl = backdrop.querySelector('#contaMsg');
 
       if (!nome) {
+        window.NaReguaSons?.tocar('erro');
         if (msgEl) msgEl.textContent = 'Informe o seu nome.';
         return;
       }
@@ -388,6 +396,7 @@
       const auth = D.obterAuthFirebase();
       if (novaSenha) {
         if (novaSenha.length < 6) {
+          window.NaReguaSons?.tocar('erro');
           if (msgEl) {
             msgEl.style.color = '#f87171';
             msgEl.textContent = 'A nova senha no Firebase precisa ter pelo menos 6 caracteres.';
@@ -398,6 +407,7 @@
           try {
             await auth.currentUser.updatePassword(novaSenha);
           } catch (_) {
+            window.NaReguaSons?.tocar('erro');
             if (msgEl) {
               msgEl.style.color = '#f87171';
               msgEl.textContent = 'Por segurança, saia e entre novamente antes de trocar a senha.';
@@ -431,6 +441,7 @@
         foto: atualizada.foto
       });
 
+      window.NaReguaSons?.tocar('sucesso');
       if (msgEl) {
         msgEl.style.color = '#4ade80';
         msgEl.textContent = 'Perfil salvo.';
@@ -797,8 +808,10 @@
             barbearia: sessao.barbearia || sessao.nome || '',
             pareadoEm: Date.now()
           }, { merge: true });
+          window.NaReguaSons?.tocar('sucesso');
           window.alert('✅ TV pareada com sucesso! Ela já deve abrir a fila.');
         } catch (_) {
+          window.NaReguaSons?.tocar('erro');
           window.alert('Não foi possível parear. Confira o código e sua conexão.');
         }
       });
@@ -806,7 +819,10 @@
       secConfig.querySelector('#chkVibrarProximo')?.addEventListener('change', (ev) => D.salvarConfigApp({ vibrarProximo: ev.target.checked }));
       secConfig.querySelector('#chkHorarioEstimado')?.addEventListener('change', (ev) => D.salvarConfigApp({ mostrarHorarioEstimado: ev.target.checked }));
       secConfig.querySelector('#chkNotifSite')?.addEventListener('change', (ev) => D.salvarConfigApp({ notificacaoCelular: ev.target.checked }));
-      secConfig.querySelector('#chkSomAlerta')?.addEventListener('change', (ev) => D.salvarConfigApp({ somAlerta: ev.target.checked }));
+      secConfig.querySelector('#chkSomAlerta')?.addEventListener('change', (ev) => {
+        D.salvarConfigApp({ somAlerta: ev.target.checked });
+        if (ev.target.checked) window.NaReguaSons?.tocar('entrar');
+      });
       secConfig.querySelector('#chkConfirmarRemover')?.addEventListener('change', (ev) => D.salvarConfigApp({ confirmarRemoverFila: ev.target.checked }));
       secConfig.querySelector('#chkHistoricoSemana')?.addEventListener('change', (ev) => D.salvarConfigApp({ historicoSemanaRelatorio: ev.target.checked }));
 

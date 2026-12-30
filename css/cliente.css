@@ -384,3 +384,84 @@ body {
   font-size: 0.7rem;
   color: var(--texto-secundario);
 }
+
+/* ===== BANNER INSTALAR APP (APK + IPHONE) ===== */
+.nr-banner-app {
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.92));
+  display: grid;
+  gap: 12px;
+}
+
+.nr-banner-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  margin-bottom: 6px;
+}
+
+.nr-banner-app-info h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--texto-principal);
+}
+
+.nr-banner-app-info p {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: var(--texto-secundario);
+  line-height: 1.35;
+}
+
+.nr-banner-app-acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nr-btn-banner {
+  flex: 1 1 160px;
+  padding: 10px 14px;
+  font-size: 0.86rem;
+}
+
+.nr-btn-banner-sec {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  font-size: 0.82rem;
+}
+
+/* Modal Passo a Passo iPhone */
+.nr-guia-ios-passos {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.nr-guia-passo {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--bg-elevado);
+  border: 1px solid var(--borda-suave);
+  display: grid;
+  gap: 3px;
+}
+
+.nr-guia-passo strong {
+  font-size: 0.88rem;
+  color: var(--destaque);
+}
+
+.nr-guia-passo span {
+  font-size: 0.8rem;
+  color: var(--texto-secundario);
+  line-height: 1.35;
+}

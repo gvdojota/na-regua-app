@@ -2,6 +2,16 @@
   const D = window.NaReguaAdminDados;
   if (!D) return;
 
+  async function atualizarContaNoFirestore(uid, dadosParciais) {
+    const id = String(uid || '').trim();
+    if (!id || !window.NaReguaSync?.db) return;
+    try {
+      await window.NaReguaSync.db.collection('usuarios').doc(id).set(dadosParciais, { merge: true });
+    } catch (err) {
+      console.error('[AdminModais] Erro ao atualizar conta no Firestore:', err);
+    }
+  }
+
   function abrirModalCadeiras(barbId, barbNome) {
     const id = D.normalizarId(barbId);
     if (!id) return;
@@ -199,21 +209,23 @@
           renderizarConteudoModal(c);
         });
 
-        backdrop.querySelector('#btnTrocarSenhaModalBarb')?.addEventListener('click', () => {
+        backdrop.querySelector('#btnTrocarSenhaModalBarb')?.addEventListener('click', async () => {
           const nova = window.prompt('Digite a nova senha local para esta conta:');
           if (!nova || !nova.trim()) return;
+          const senhaLimpa = nova.trim();
           const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((item) =>
-            String(item.id) === String(c.id) ? { ...item, senha: nova.trim() } : item
+            String(item.id) === String(c.id) ? { ...item, senha: senhaLimpa } : item
           );
           window.NaReguaCorpo?.salvarContas?.(atual);
+          await atualizarContaNoFirestore(c.firebaseUid || c.id, { senha: senhaLimpa });
           D.registrarAuditoria('senha', `Senha local alterada (${c.email || c.usuario || c.id})`);
-          c.senha = nova.trim();
+          c.senha = senhaLimpa;
           alert('Senha local atualizada!');
           renderizarConteudoModal(c);
           window.NaReguaAdmin?.renderizar?.();
         });
 
-        backdrop.querySelector('#btnRenovarModalBarb')?.addEventListener('click', () => {
+        backdrop.querySelector('#btnRenovarModalBarb')?.addEventListener('click', async () => {
           let atualizada = null;
           const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((item) => {
             if (String(item.id) === String(c.id)) {
@@ -223,6 +235,13 @@
             return item;
           });
           window.NaReguaCorpo?.salvarContas?.(atual);
+          if (atualizada) {
+            await atualizarContaNoFirestore(c.firebaseUid || c.id, {
+              expiraEm: atualizada.expiraEm,
+              bloqueadaManual: false,
+              suspensa: false
+            });
+          }
           D.registrarAuditoria('renovacao', `Barbearia ${c.barbeiroId || c.id} renovada +30 dias`);
           renderizarConteudoModal(atualizada || c);
           window.NaReguaAdmin?.renderizar?.();
@@ -236,7 +255,7 @@
           } catch (_) {}
         });
 
-        backdrop.querySelector('#btnBloquearModalConta')?.addEventListener('click', () => {
+        backdrop.querySelector('#btnBloquearModalConta')?.addEventListener('click', async () => {
           let atualizada = null;
           const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((item) => {
             if (String(item.id) === String(c.id)) {
@@ -247,6 +266,12 @@
             return item;
           });
           window.NaReguaCorpo?.salvarContas?.(atual);
+          if (atualizada) {
+            await atualizarContaNoFirestore(c.firebaseUid || c.id, {
+              bloqueadaManual: Boolean(atualizada.bloqueadaManual),
+              suspensa: Boolean(atualizada.suspensa)
+            });
+          }
           D.registrarAuditoria(
             'bloqueio',
             `Conta ${c.nome || c.email || c.id} ${atualizada?.bloqueadaManual ? 'bloqueada' : 'desbloqueada'}`
@@ -341,7 +366,7 @@
         }
       });
 
-      backdrop.querySelector('#formEditarDadosContaAdmin')?.addEventListener('submit', (ev) => {
+      backdrop.querySelector('#formEditarDadosContaAdmin')?.addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const nome = backdrop.querySelector('#editContaNome')?.value.trim() || '';
         const perfil = backdrop.querySelector('#editContaPerfil')?.value || 'cliente';
@@ -374,30 +399,32 @@
           if (!Number.isNaN(ts)) expiraEm = ts;
         }
 
+        const dadosAtualizados = {
+          nome,
+          perfil,
+          email,
+          usuario,
+          whatsapp,
+          cpf: cpfLimpo || c.cpf || '',
+          ...(perfil === 'barbeiro'
+            ? {
+                barbearia: barbearia || nome,
+                barbeiroId: novoBarbId,
+                expiraEm: expiraEm || Date.now() + D.DIAS_VALIDADE * D.MS_DIA,
+                suspensa: Boolean(c.bloqueadaManual) || (expiraEm || Date.now()) <= Date.now()
+              }
+            : {})
+        };
+
         let contaAtualizada = null;
         const listaNova = contasAtuais.map((item) => {
           if (String(item.id) !== String(c.id)) return item;
-          contaAtualizada = {
-            ...item,
-            nome,
-            perfil,
-            email,
-            usuario,
-            whatsapp,
-            cpf: cpfLimpo || item.cpf || '',
-            ...(perfil === 'barbeiro'
-              ? {
-                  barbearia: barbearia || nome,
-                  barbeiroId: novoBarbId,
-                  expiraEm: expiraEm || Date.now() + D.DIAS_VALIDADE * D.MS_DIA,
-                  suspensa: Boolean(item.bloqueadaManual) || (expiraEm || Date.now()) <= Date.now()
-                }
-              : {})
-          };
+          contaAtualizada = { ...item, ...dadosAtualizados };
           return contaAtualizada;
         });
 
         window.NaReguaCorpo?.salvarContas?.(listaNova);
+        await atualizarContaNoFirestore(c.firebaseUid || c.id, dadosAtualizados);
         D.registrarAuditoria('edicao', `Dados editados para ${nome} (${c.id})`);
         modoEdicao = false;
         renderizarConteudoModal(contaAtualizada || c);
