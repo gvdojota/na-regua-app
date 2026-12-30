@@ -249,6 +249,7 @@
 .nr-servicos-accordion:not(.aberto) .nr-servicos-corpo {
   display: none;
 }
+
 /* ===== FIX: MENU 3 PONTINHOS (.nr-dropdown-menu) SEMPRE POR CIMA ===== */
 .cartao-corpo:has(.nr-dropdown-menu:not(.oculto)),
 .painel-item:has(.nr-dropdown-menu:not(.oculto)) {

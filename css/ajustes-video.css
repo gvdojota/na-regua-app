@@ -1,0 +1,121 @@
+/* Widget flutuante arrastável e fechável (fora da barra inferior) */
+.nr-widget-apk {
+  position: fixed;
+  right: 14px;
+  bottom: 92px;
+  z-index: 9999;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 14px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  touch-action: none;
+  user-select: none;
+  backdrop-filter: blur(8px);
+}
+
+.nr-widget-apk.oculto {
+  display: none !important;
+}
+
+.nr-widget-apk a {
+  color: #ffffff;
+  text-decoration: none;
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nr-widget-apk-fechar {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+/* Configuração: cabeçalho com X, títulos em negrito e acordeões */
+.nr-config-fechar-topo {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--borda-suave, rgba(255, 255, 255, 0.16));
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.nr-secao-titulo-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--borda-suave, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nr-secao-titulo-btn .nr-seta {
+  transition: transform 0.2s ease;
+}
+
+.nr-secao-colapsada > :not(.nr-secao-titulo-btn) {
+  display: none !important;
+}
+
+.nr-secao-colapsada .nr-secao-titulo-btn .nr-seta {
+  transform: rotate(-90deg);
+}
+
+.nr-tv-topo-acoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* Caixa de entrada com animação */
+@keyframes nrCaixaEntradaPulse {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.nr-caixa-animada {
+  animation: nrCaixaEntradaPulse 0.32s ease both;
+}
+
+/* Avatar / foto de perfil na fila */
+.nr-avatar-foto {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid var(--destaque, #d4af37);
+  flex: 0 0 auto;
+}

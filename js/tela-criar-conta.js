@@ -146,15 +146,14 @@
 
     const botoes = Array.from(corpo.querySelectorAll('button'));
     const abaCriar = botoes.find((b) => b.classList.contains('auth-aba') && texto(b) === 'criar conta');
-    if (abaCriar && abaCriar.classList.contains('ativa')) return true;
+    const abaEntrar = botoes.find((b) => b.classList.contains('auth-aba') && texto(b) === 'entrar');
 
-    const temBotaoCriar = botoes.some((b) =>
+    if (abaEntrar?.classList.contains('ativa')) return false;
+    if (abaCriar) return abaCriar.classList.contains('ativa');
+
+    return botoes.some((b) =>
       /criar conta de cliente|solicitar conta de barbeiro|assinar plano barbeiro|pagar r\$/.test(texto(b))
     );
-    const temCampoNome = Boolean(
-      form.querySelector('input[placeholder*="nome" i], input[id*="nome" i], input[name*="nome" i]')
-    );
-    return temBotaoCriar || temCampoNome;
   }
 
   function encontrarCampo(form, regex) {
@@ -403,9 +402,16 @@
     if (!corpo) return;
 
     const form = encontrarFormCadastro(corpo);
-    limparSobrasForaDoForm(corpo, form);
+    const ativa = Boolean(form && abaCriarContaAtiva(corpo));
 
-    if (!form || !abaCriarContaAtiva(corpo)) return;
+    if (!ativa) {
+      corpo
+        .querySelectorAll('.nr-conta-subabas, #nrAvisoPlanoBarbeiro, #nrCamposBarbeiroExtra, #nrWrapPagarDepois')
+        .forEach((el) => el.remove());
+      return;
+    }
+
+    limparSobrasForaDoForm(corpo, form);
 
     corpo.querySelectorAll('.nr-cta-barbearia-box, #nrCtaLoginBox').forEach((el) => el.remove());
     esconderRestosDeComprovante(form);

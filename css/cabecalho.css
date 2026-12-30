@@ -118,6 +118,12 @@
   border: 1px solid rgba(52, 211, 153, 0.3);
 }
 
+.nr-status-pill.pausa {
+  background: rgba(250, 204, 21, 0.18);
+  color: #facc15;
+  border: 1px solid rgba(250, 204, 21, 0.55);
+}
+
 .nr-status-pill.fechada {
   background: rgba(239, 68, 68, 0.16);
   color: #f87171;

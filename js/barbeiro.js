@@ -1312,8 +1312,10 @@
     });
 
     let acumuladoEspera = 0;
+    const bannerAppHtml = window.NaReguaCliente?.renderizarBannerInstalarApp?.() || '';
 
     sec.innerHTML = `
+      ${bannerAppHtml}
       ${renderizarBannerValidade(plano)}
       <div class="subabas-barra">
         <button type="button" class="subaba-btn ${subabaFila === 'operacao' ? 'ativa' : ''}" data-fila="operacao">Operação</button>
@@ -1424,6 +1426,10 @@
       `
       }
     `;
+
+    document.getElementById('btnAbrirGuiaIos')?.addEventListener('click', () => {
+      window.NaReguaCliente?.abrirGuiaIos?.();
+    });
 
     document.getElementById('btnIrPlanoGestao')?.addEventListener('click', () => {
       catalogoAtivo = 'gestao';

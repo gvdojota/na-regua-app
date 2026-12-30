@@ -1,5 +1,6 @@
 (function () {
   const D = window.NaReguaCorpoDados;
+  const AD = window.NaReguaAdminDados;
   if (!D) return;
 
   let modoTvAtivo = false;
@@ -9,6 +10,14 @@
   let opcoesClienteAberto = true;
   let opcoesGeraisAberto = true;
   let valorPlanoBarbeiroCache = 25.9;
+
+  function escaparHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
   async function carregarValorPlanoBarbeiro() {
     try {
@@ -133,13 +142,13 @@
         </div>
         <div class="destaque-cadeira">
           <div class="destaque-cadeira-tag">NA CADEIRA AGORA</div>
-          <div class="destaque-cadeira-nome" style="font-size:2rem;">${atual ? atual.nome : 'Cadeira livre'}</div>
-          <div class="destaque-cadeira-sub">${atual ? `${atual.servicoNome || 'Corte Social'}${atual.barbeiroId ? ` · ${atual.barbeiroId}` : ''}` : 'A aguardar próximo cliente'}</div>
+          <div class="destaque-cadeira-nome" style="font-size:2rem;">${atual ? escaparHtml(atual.nome) : 'Cadeira livre'}</div>
+          <div class="destaque-cadeira-sub">${atual ? `${escaparHtml(atual.servicoNome || 'Corte Social')}${atual.barbeiroId ? ` · ${escaparHtml(atual.barbeiroId)}` : ''}` : 'A aguardar próximo cliente'}</div>
         </div>
         <div class="proximo-box" style="margin-top:14px;">
           <div>
             <small>Próximo</small>
-            <strong>${proximo ? proximo.nome : 'Nenhum'}</strong>
+            <strong>${proximo ? escaparHtml(proximo.nome) : 'Nenhum'}</strong>
           </div>
           <span class="subfiltro-chip ativo">${fila.length} na fila</span>
         </div>
@@ -150,7 +159,7 @@
       modoTvAtivo = false;
       renderizarModoTv();
     });
-  }
+}
 
   async function abrirModalVirarBarbeiro(sessao) {
     const valorPlano = await carregarValorPlanoBarbeiro();
@@ -252,7 +261,7 @@
         if (areaQr) {
           areaQr.innerHTML = `
             ${img}
-            <textarea readonly rows="3" style="width:100%;font-size:0.78rem;padding:8px;border-radius:8px;border:1px solid var(--borda-suave);background:rgba(0,0,0,0.2);color:inherit;">${copiaCola}</textarea>
+            <textarea readonly rows="3" style="width:100%;font-size:0.78rem;padding:8px;border-radius:8px;border:1px solid var(--borda-suave);background:rgba(0,0,0,0.2);color:inherit;">${escaparHtml(copiaCola)}</textarea>
             <button type="button" id="btnCopiarPixVirarBarb" class="auth-submit" style="margin-top:8px;">Copiar código PIX</button>
             <p style="font-size:0.8rem;opacity:0.8;margin-top:8px;">Assim que você pagar, esta tela muda automaticamente para o painel de Barbeiro!</p>
           `;
@@ -308,10 +317,10 @@
         </div>
 
         <div class="conta-avatar-box">
-          <img id="contaAvatarPreview" src="${fotoAtual}" alt="Foto de perfil" class="conta-avatar-img" onerror="this.style.display='none'" />
+          <img id="contaAvatarPreview" src="${escaparHtml(fotoAtual)}" alt="Foto de perfil" class="conta-avatar-img" onerror="this.style.display='none'" />
           <div>
-            <strong>${contaAtual.nome || sessao.nome || 'Utilizador'}</strong>
-            <div class="fila-card-meta">${sessao.visitante ? 'Modo visitante' : `Perfil: ${sessao.perfil}`}</div>
+            <strong>${escaparHtml(contaAtual.nome || sessao.nome || 'Utilizador')}</strong>
+            <div class="fila-card-meta">${sessao.visitante ? 'Modo visitante' : `Perfil: ${escaparHtml(sessao.perfil)}`}</div>
             <label class="btn-acao-sm btn-editar" style="display:inline-block;margin-top:6px;">
               📷 Trocar foto
               <input type="file" id="contaFotoInput" accept="image/*" style="display:none;" />
@@ -320,10 +329,10 @@
         </div>
 
         <form id="formEditarConta" class="auth-form">
-          <label class="auth-campo"><span>CPF (não pode ser editado)</span><input type="text" value="${cpfValor}" ${temCpf ? 'disabled' : 'readonly'} /></label>
-          <label class="auth-campo"><span>Nome</span><input type="text" id="contaNome" value="${contaAtual.nome || sessao.nome || ''}" required /></label>
-          <label class="auth-campo"><span>WhatsApp</span><input type="text" id="contaWhatsapp" value="${contaAtual.whatsapp || ''}" placeholder="(21) 99999-9999" /></label>
-          <label class="auth-campo"><span>E-mail</span><input type="email" id="contaEmail" value="${contaAtual.email || ''}" placeholder="voce@email.com" /></label>
+          <label class="auth-campo"><span>CPF (não pode ser editado)</span><input type="text" value="${escaparHtml(cpfValor)}" ${temCpf ? 'disabled' : 'readonly'} /></label>
+          <label class="auth-campo"><span>Nome</span><input type="text" id="contaNome" value="${escaparHtml(contaAtual.nome || sessao.nome || '')}" required /></label>
+          <label class="auth-campo"><span>WhatsApp</span><input type="text" id="contaWhatsapp" value="${escaparHtml(contaAtual.whatsapp || '')}" placeholder="(21) 99999-9999" /></label>
+          <label class="auth-campo"><span>E-mail</span><input type="email" id="contaEmail" value="${escaparHtml(contaAtual.email || '')}" placeholder="voce@email.com" /></label>
           <label class="auth-campo"><span>Nova Senha no Firebase (deixe vazio para manter)</span><input type="password" id="contaNovaSenha" placeholder="Mínimo 6 caracteres" /></label>
           <div id="contaMsg" class="auth-erro"></div>
 
@@ -479,9 +488,22 @@
     });
   }
 
+  function itemVisivelNaCaixa(item, sessao) {
+    if (!item || !sessao) return false;
+    if (sessao.perfil === 'admin') return true;
+    const destinoPerfil = item.destinoPerfil || 'todos';
+    const user = D.normalizarUsuario(sessao.usuario);
+    return (
+      destinoPerfil === 'todos' ||
+      destinoPerfil === sessao.perfil ||
+      (item.destinoUsuario && D.normalizarUsuario(item.destinoUsuario) === user)
+    );
+  }
+
   function renderizarCaixaHtml(sessao) {
     const todas = D.lerJson(D.chaves.caixaEntrada, []);
-    const visiveis = D.itensVisiveis(todas, sessao);
+    const visiveis = (Array.isArray(todas) ? todas : []).filter((item) => itemVisivelNaCaixa(item, sessao));
+
     return `
       <div class="painel-stack">
         <article class="cartao-corpo">
@@ -489,24 +511,29 @@
             <h2>Caixa de entrada</h2>
             <button type="button" class="btn-acao-sm btn-remover btn-limpar-caixa">Limpar caixa</button>
           </div>
-          <p>Notificações e avisos da fila recebidos no site.</p>
+          <p>Notificações e avisos recebidos no site (fila, mensalidade e alertas).</p>
           <ul class="painel-lista">
             ${
               visiveis.length
                 ? visiveis
-                    .slice(0, 30)
-                    .map(
-                      (m) => `
-                  <li class="painel-item ${m.lida ? '' : 'nao-lida'}">
-                    <div class="painel-item-topo">
-                      <span>${m.remetente || 'Sistema'}</span>
-                      <span>${D.formatarHora(m.criadaEm)}</span>
-                    </div>
-                    <strong>${m.assunto}</strong>
-                    <span>${m.corpo}</span>
-                  </li>
-                `
-                    )
+                    .slice(0, 40)
+                    .map((m) => {
+                      const remetente = m.remetente || m.origem || 'Sistema';
+                      const assunto = m.assunto || m.titulo || 'Aviso';
+                      const corpo = m.corpo || m.mensagem || '';
+                      const ts = m.criadaEm ?? m.timestamp ?? Date.now();
+                      const tipoTag = m.tipo && m.tipo !== 'padrao' ? ` · ${m.tipo}` : '';
+                      return `
+                        <li class="painel-item ${m.lida ? '' : 'nao-lida'}">
+                          <div class="painel-item-topo">
+                            <span>${escaparHtml(remetente + tipoTag)}</span>
+                            <span>${D.formatarHora(ts)}</span>
+                          </div>
+                          <strong>${escaparHtml(assunto)}</strong>
+                          <span>${escaparHtml(corpo)}</span>
+                        </li>
+                      `;
+                    })
                     .join('')
                 : '<li class="painel-item"><span>Caixa de entrada vazia.</span></li>'
             }
@@ -848,6 +875,31 @@
         window.NaReguaRodape?.ativarAba?.(abaVoltar);
       });
     }
+  }
+
+  document.addEventListener('naregua:caixa-atualizada', renderizarPaineisComuns);
+  window.addEventListener('storage', (ev) => {
+    if (ev.key === D.chaves.caixaEntrada || ev.key === D.chaves.notificacoes) {
+      renderizarPaineisComuns();
+    }
+  });
+
+  if (!window.NaReguaAdminModais && AD) {
+    window.NaReguaAdminModais = {
+      abrirModalDadosConta: (conta) => {
+        if (!conta) return;
+        window.alert(
+          `Conta: ${conta.nome || conta.usuario || conta.id}\nPerfil: ${conta.perfil || 'cliente'}\nE-mail: ${conta.email || '—'}`
+        );
+      },
+      abrirModalCadeiras: (barbeiroId, nomeBarbearia) => {
+        const cadeiras = AD.obterCadeirasBarbearia?.(barbeiroId) || [];
+        window.alert(`${nomeBarbearia || barbeiroId}: ${cadeiras.length} cadeira(s) registada(s).`);
+      },
+      fecharModalDinamico: () => {
+        document.getElementById('nrModalAdminDinamico')?.remove();
+      }
+    };
   }
 
   window.NaReguaCorpoModais = {

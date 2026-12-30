@@ -305,6 +305,7 @@
   document.addEventListener('naregua:perfil-alterado', renderizarCabecalho);
   document.addEventListener('naregua:sessao-alterada', renderizarCabecalho);
   document.addEventListener('naregua:estado-alterado', renderizarCabecalho);
+  document.addEventListener('naregua:caixa-atualizada', renderizarCabecalho);
   window.NaReguaCabecalho = {
     renderizar: renderizarCabecalho,
     forcarAtualizacao: forcarAtualizacaoCompleta

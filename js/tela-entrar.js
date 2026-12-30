@@ -6,10 +6,14 @@
   function abaEntrarAtiva(corpo) {
     const botoes = Array.from(corpo.querySelectorAll('button'));
     const abaEntrar = botoes.find((b) => b.classList.contains('auth-aba') && texto(b) === 'entrar');
+    const abaCriar = botoes.find((b) => b.classList.contains('auth-aba') && texto(b) === 'criar conta');
+
+    if (abaCriar?.classList.contains('ativa')) return false;
     if (abaEntrar) return abaEntrar.classList.contains('ativa');
+
     return Boolean(
       botoes.find((b) => texto(b).includes('entrar na conta')) &&
-      !botoes.find((b) => /criar conta de cliente|solicitar conta de barbeiro/.test(texto(b)))
+      !botoes.find((b) => /criar conta de cliente|solicitar conta de barbeiro|pagar r\$/.test(texto(b)))
     );
   }
 
@@ -90,7 +94,7 @@
     wrap.querySelector('.nr-btn-ir-barbeiro')?.addEventListener('click', () => {
       window.NaReguaCriarConta?.abrirModoBarbeiro?.();
       const abaCriar = Array.from(corpo.querySelectorAll('button')).find(
-        (b) => texto(b) === 'criar conta'
+        (b) => b.classList.contains('auth-aba') && texto(b) === 'criar conta'
       );
       if (abaCriar) abaCriar.click();
 

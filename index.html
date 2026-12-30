@@ -38,6 +38,7 @@
   <!-- Interface e Ajustes Mobile (sempre por último) -->
   <link rel="stylesheet" href="./css/interface-app.css" />
   <link rel="stylesheet" href="./css/ajustes-mobile.css" />
+  <link rel="stylesheet" href="./css/ajustes-video.css" />
 
   <style>
     /* Fundo animado global (Admin, Barbeiro, Cliente, Visitante, Login, Criar Conta) */
@@ -107,6 +108,7 @@
   <script src="./js/tela-criar-conta.js"></script>
   <script src="./js/interface-app.js"></script>
   <script src="./js/app.js"></script>
+  <script src="./js/ajustes-video.js"></script>
 
   <!-- Animação de Fim de Ano (Neve suave + Brilhos dourados) -->
   <script>
@@ -191,32 +193,12 @@
     })();
   </script>
 
-  <!-- Botão de Download do APK -->
-  <a
-    id="btnBaixarApk"
-    href="./downloads/na-regua.apk"
-    download="NaRegua.apk"
-    style="
-      position: fixed;
-      right: 16px;
-      bottom: 16px;
-      z-index: 9999;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px 18px;
-      background: #0f172a;
-      color: #ffffff;
-      border: 1px solid rgba(255,255,255,0.2);
-      border-radius: 999px;
-      text-decoration: none;
-      font-family: 'Inter', sans-serif;
-      font-size: 14px;
-      font-weight: 600;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
-    "
-  >
-    📲 Baixar App
-  </a>
+  <!-- Widget flutuante arrastável e fechável para download do APK -->
+  <div id="nrWidgetApk" class="nr-widget-apk" role="region" aria-label="Baixar aplicação">
+    <a id="btnBaixarApk" href="./downloads/na-regua.apk" download="NaRegua.apk">
+      📲 Baixar App
+    </a>
+    <button type="button" id="btnFecharWidgetApk" class="nr-widget-apk-fechar" aria-label="Fechar">✕</button>
+  </div>
 </body>
 </html>
