@@ -3,11 +3,11 @@
   const M = window.NaReguaAdminModais;
   if (!D || !M) return;
 
-  let catalogoAtivo = 'admin';    // 'admin' | 'relatorio' | 'suporte'
-  let subabaAdmin = 'barbearias'; // 'barbearias' | 'nova' | 'contas'
-  let subabaContas = 'clientes';  // 'clientes' | 'barbearias'
-  let subabaRel = 'assinaturas';  // 'assinaturas' | 'pix' | 'indicacoes'
-  let subabaSuporte = 'avisos';   // 'avisos' | 'backup'
+  let catalogoAtivo = 'admin';
+  let subabaAdmin = 'barbearias';
+  let subabaContas = 'clientes';
+  let subabaRel = 'assinaturas';
+  let subabaSuporte = 'avisos';
 
   let buscaConta = '';
   let buscaBarbeariaId = '';
@@ -17,6 +17,16 @@
 
   function normalizarPerfil(v) {
     return String(v || '').trim().toLowerCase();
+  }
+
+  async function atualizarContaNoFirestore(uid, dadosParciais) {
+    const id = String(uid || '').trim();
+    if (!id || !window.NaReguaSync?.db) return;
+    try {
+      await window.NaReguaSync.db.collection('usuarios').doc(id).set(dadosParciais, { merge: true });
+    } catch (err) {
+      console.error('[Admin] Erro ao atualizar conta no Firestore:', err);
+    }
   }
 
   function filtrarListaNoDom(listaId, contadorId, prefixoContador, termo) {
@@ -441,10 +451,10 @@
           ? `
         <article class="cartao-corpo">
           <h2>PIX / Cobrança das Mensalidades</h2>
-          <p>Defina a sua chave PIX e mensagem padrão para cobrar renovações manualmente (sem gateway).</p>
+          <p>Defina a sua chave PIX e o valor padrão. Esse valor também atualiza automaticamente o PIX do modal <strong>Virar Barbeiro</strong>.</p>
           <form id="formPixAdminCobranca" class="auth-form" style="margin-top:12px;">
             <label class="auth-campo"><span>A sua chave PIX</span><input type="text" id="pixAdminChave" value="${D.escaparHtml(pixAdmin.chave)}" placeholder="CPF, telefone, e-mail ou aleatória" /></label>
-            <label class="auth-campo"><span>Valor padrão da mensalidade (R$)</span><input type="text" id="pixAdminValor" value="${D.escaparHtml(pixAdmin.valorMensalidade)}" placeholder="ex: 35,00" /></label>
+            <label class="auth-campo"><span>Valor padrão da mensalidade (R$)</span><input type="text" id="pixAdminValor" value="${D.escaparHtml(pixAdmin.valorMensalidade)}" placeholder="ex: 25,90" /></label>
             <label class="auth-campo"><span>Mensagem pronta de cobrança</span><textarea id="pixAdminMsg" rows="3" class="pix-copia-cola">${D.escaparHtml(pixAdmin.mensagem)}</textarea></label>
             <div class="conta-linha-dupla">
               <button type="submit" class="auth-submit">Guardar cobrança</button>
@@ -626,14 +636,40 @@
         });
       });
 
-      document.getElementById('formPixAdminCobranca')?.addEventListener('submit', (ev) => {
+      document.getElementById('formPixAdminCobranca')?.addEventListener('submit', async (ev) => {
         ev.preventDefault();
+        const chave = document.getElementById('pixAdminChave')?.value.trim() || '';
+        const valorRaw = document.getElementById('pixAdminValor')?.value.trim() || '25,90';
+        const mensagem = document.getElementById('pixAdminMsg')?.value.trim() || '';
+
+        const valorNumerico = Number(valorRaw.replace(/\./g, '').replace(',', '.'));
+        if (!Number.isFinite(valorNumerico) || valorNumerico < 1) {
+          alert('Informe um valor válido (ex: 25,90).');
+          return;
+        }
+
         D.salvarJson(D.CHAVE_PIX_ADMIN, {
-          chave: document.getElementById('pixAdminChave')?.value.trim() || '',
-          valorMensalidade: document.getElementById('pixAdminValor')?.value.trim() || '29,99',
-          mensagem: document.getElementById('pixAdminMsg')?.value.trim() || ''
+          chave,
+          valorMensalidade: valorNumerico.toFixed(2).replace('.', ','),
+          mensagem
         });
-        alert('Dados de cobrança PIX guardados!');
+
+        try {
+          const db = window.NaReguaSync?.db || window.firebase?.firestore?.();
+          if (db) {
+            await db.collection('config').doc('planos').set(
+              {
+                valorBarbeiro: Number(valorNumerico.toFixed(2)),
+                atualizadoEm: Date.now()
+              },
+              { merge: true }
+            );
+          }
+          alert(`Valor atualizado para R$ ${valorNumerico.toFixed(2).replace('.', ',')} no painel e no PIX automático!`);
+        } catch (err) {
+          console.error('[Admin] Erro ao salvar config/planos:', err);
+          alert('Salvo localmente, mas houve erro ao atualizar no Firestore.');
+        }
       });
 
       document.getElementById('btnCopiarMsgCobranca')?.addEventListener('click', async () => {
@@ -648,48 +684,76 @@
       });
 
       sec.querySelectorAll('[data-renovar-barb]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const id = D.normalizarId(btn.dataset.renovarBarb);
-          const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) =>
-            normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
-              ? D.renovarValidade30Dias(D.garantirValidadeBarbeiro(c))
-              : c
-          );
+          let renovada = null;
+          const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) => {
+            if (normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id) {
+              renovada = D.renovarValidade30Dias(D.garantirValidadeBarbeiro(c));
+              return renovada;
+            }
+            return c;
+          });
           window.NaReguaCorpo?.salvarContas?.(atual);
+          if (renovada) {
+            await atualizarContaNoFirestore(renovada.firebaseUid || renovada.id, {
+              expiraEm: renovada.expiraEm,
+              bloqueadaManual: false,
+              suspensa: false
+            });
+          }
           D.registrarAuditoria('renovacao', `Barbearia ${id} renovada +30 dias`);
           renderizarAdmin();
         });
       });
 
       sec.querySelectorAll('[data-bloquear-barb]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const id = D.normalizarId(btn.dataset.bloquearBarb);
+          let alvo = null;
           let novoEstado = false;
           const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) => {
             if (normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id) {
               novoEstado = !c.bloqueadaManual;
-              return { ...c, bloqueadaManual: novoEstado };
+              alvo = { ...c, bloqueadaManual: novoEstado, suspensa: novoEstado };
+              return alvo;
             }
             return c;
           });
           window.NaReguaCorpo?.salvarContas?.(atual);
+          if (alvo) {
+            await atualizarContaNoFirestore(alvo.firebaseUid || alvo.id, {
+              bloqueadaManual: novoEstado,
+              suspensa: novoEstado
+            });
+          }
           D.registrarAuditoria('bloqueio', `Barbearia ${id} ${novoEstado ? 'bloqueada' : 'desbloqueada'}`);
           renderizarAdmin();
         });
       });
 
       sec.querySelectorAll('[data-aprovar-bonus]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const id = D.normalizarId(btn.dataset.aprovarBonus);
           if (!window.confirm(`Aprovar prémio de indicação e libertar +30 dias grátis para ${id}?`)) return;
           const ok = window.NaReguaIndicacoes?.aprovarBonus30Dias?.(id);
           if (!ok) return;
-          const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) =>
-            normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
-              ? D.renovarValidade30Dias(D.garantirValidadeBarbeiro(c))
-              : c
-          );
+          let renovada = null;
+          const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) => {
+            if (normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id) {
+              renovada = D.renovarValidade30Dias(D.garantirValidadeBarbeiro(c));
+              return renovada;
+            }
+            return c;
+          });
           window.NaReguaCorpo?.salvarContas?.(atual);
+          if (renovada) {
+            await atualizarContaNoFirestore(renovada.firebaseUid || renovada.id, {
+              expiraEm: renovada.expiraEm,
+              bloqueadaManual: false,
+              suspensa: false
+            });
+          }
           D.registrarAuditoria('bonus', `Bónus +30d aprovado para ${id}`);
           renderizarAdmin();
         });
@@ -1022,16 +1086,25 @@
     });
 
     sec.querySelectorAll('[data-salvar-barb]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = D.normalizarId(btn.dataset.salvarBarb);
         const novoNome = btn.closest('.painel-item')?.querySelector('.edit-barb-nome')?.value.trim();
         if (!novoNome) return;
-        const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) =>
-          normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id
-            ? { ...c, nome: novoNome, barbearia: novoNome }
-            : c
-        );
+        let alvo = null;
+        const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) => {
+          if (normalizarPerfil(c.perfil) === 'barbeiro' && D.normalizarId(c.barbeiroId || c.id) === id) {
+            alvo = { ...c, nome: novoNome, barbearia: novoNome };
+            return alvo;
+          }
+          return c;
+        });
         window.NaReguaCorpo?.salvarContas?.(atual);
+        if (alvo) {
+          await atualizarContaNoFirestore(alvo.firebaseUid || alvo.id, {
+            nome: novoNome,
+            barbearia: novoNome
+          });
+        }
         D.registrarAuditoria('renomear', `Barbearia ${id} -> ${novoNome}`);
         barbeiroEditandoId = null;
         renderizarAdmin();
@@ -1057,17 +1130,26 @@
     });
 
     sec.querySelectorAll('[data-adm-reset-senha]').forEach((btn) => {
-      btn.addEventListener('click', (ev) => {
+      btn.addEventListener('click', async (ev) => {
         ev.stopPropagation();
         const id = btn.dataset.admResetSenha;
         menuAbertoBarbId = null;
         menuAbertoContaId = null;
         const nova = window.prompt('Escreva a nova palavra-passe para esta conta:');
         if (!nova || !nova.trim()) return;
-        const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) =>
-          String(c.id) === String(id) ? { ...c, senha: nova.trim() } : c
-        );
+        const senhaLimpa = nova.trim();
+        let alvo = null;
+        const atual = (window.NaReguaCorpo?.lerContas?.() || []).map((c) => {
+          if (String(c.id) === String(id)) {
+            alvo = { ...c, senha: senhaLimpa };
+            return alvo;
+          }
+          return c;
+        });
         window.NaReguaCorpo?.salvarContas?.(atual);
+        if (alvo) {
+          await atualizarContaNoFirestore(alvo.firebaseUid || alvo.id, { senha: senhaLimpa });
+        }
         D.registrarAuditoria('senha', `Palavra-passe alterada para conta ${id}`);
         alert('Palavra-passe atualizada!');
         renderizarAdmin();
@@ -1097,12 +1179,18 @@
     });
   }
 
-  document.addEventListener('click', () => {
-    if (menuAbertoBarbId || menuAbertoContaId) {
-      menuAbertoBarbId = null;
-      menuAbertoContaId = null;
-      renderizarAdmin();
+  document.addEventListener('click', (ev) => {
+    if (!menuAbertoBarbId && !menuAbertoContaId) return;
+    if (
+      ev.target.closest('.nr-dropdown-menu') ||
+      ev.target.closest('[data-toggle-menu-barb]') ||
+      ev.target.closest('[data-toggle-menu-conta]')
+    ) {
+      return;
     }
+    menuAbertoBarbId = null;
+    menuAbertoContaId = null;
+    renderizarAdmin();
   });
 
   if (document.readyState === 'loading') {

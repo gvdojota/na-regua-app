@@ -8,6 +8,26 @@
   let menuFamFonteAberto = false;
   let opcoesClienteAberto = true;
   let opcoesGeraisAberto = true;
+  let valorPlanoBarbeiroCache = 25.9;
+
+  async function carregarValorPlanoBarbeiro() {
+    try {
+      const db = window.NaReguaSync?.db || window.firebase?.firestore?.();
+      if (!db) return valorPlanoBarbeiroCache;
+      const snap = await db.collection('config').doc('planos').get();
+      if (snap.exists) {
+        const v = Number(snap.data()?.valorBarbeiro);
+        if (Number.isFinite(v) && v >= 1) {
+          valorPlanoBarbeiroCache = v;
+        }
+      }
+    } catch (_) {}
+    return valorPlanoBarbeiroCache;
+  }
+
+  function formatarValorPlano(v) {
+    return Number(v || 25.9).toFixed(2).replace('.', ',');
+  }
 
   function abrirModalEsqueciSenha() {
     let backdrop = document.getElementById('modalRecuperarSenha');
@@ -130,7 +150,10 @@
     });
   }
 
-  function abrirModalVirarBarbeiro(sessao) {
+  async function abrirModalVirarBarbeiro(sessao) {
+    const valorPlano = await carregarValorPlanoBarbeiro();
+    const valorTxt = formatarValorPlano(valorPlano);
+
     let backdrop = document.getElementById('modalVirarBarbeiro');
     if (!backdrop) {
       backdrop = document.createElement('div');
@@ -148,7 +171,7 @@
           <button type="button" id="btnFecharVirarBarbX" class="btn-acao-sm btn-editar">✕</button>
         </div>
         <p style="font-size:0.86rem;opacity:0.85;margin-top:4px;">
-          Plano Barbeiro: <strong>R$ 25,90 / 30 dias</strong>. Após o pagamento via PIX, a sua conta é promovida automaticamente!
+          Plano Barbeiro: <strong>R$ ${valorTxt} / 30 dias</strong>. Após o pagamento via PIX, a sua conta é promovida automaticamente!
         </p>
         <form id="formVirarBarbeiro" class="auth-form" style="margin-top:10px;">
           <label class="auth-campo">
@@ -161,7 +184,7 @@
           </label>
           <div id="virarBarbMsg" class="auth-erro"></div>
           <div class="conta-acoes-stack" style="margin-top:8px;">
-            <button type="submit" id="btnGerarPixVirarBarb" class="auth-submit">Pagar R$ 25,90 via PIX</button>
+            <button type="submit" id="btnGerarPixVirarBarb" class="auth-submit">Pagar R$ ${valorTxt} via PIX</button>
             <button type="button" id="btnCancelarVirarBarb" class="auth-aba">Cancelar</button>
           </div>
         </form>
@@ -200,7 +223,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            valor: 25.9,
+            valor: valorPlano,
             descricao: 'Plano Barbeiro Na Régua (30 dias)',
             uid: sessao.firebaseUid || sessao.id,
             email: sessao.email || 'cliente@naregua.app',
@@ -241,15 +264,18 @@
         if (msgEl) msgEl.textContent = err.message || 'Erro ao gerar PIX.';
         if (btn) {
           btn.disabled = false;
-          btn.textContent = 'Pagar R$ 25,90 via PIX';
+          btn.textContent = `Pagar R$ ${valorTxt} via PIX`;
         }
       }
     });
   }
 
-  function abrirContaModal() {
+  async function abrirContaModal() {
     const sessao = D.obterSessao();
     if (!sessao) return;
+
+    await carregarValorPlanoBarbeiro();
+    const valorTxt = formatarValorPlano(valorPlanoBarbeiroCache);
 
     const contas = D.lerContas();
     const contaAtual =
@@ -298,7 +324,7 @@
             <button type="submit" class="auth-submit">💾 Salvar Perfil</button>
             ${
               sessao.perfil === 'cliente' && !sessao.visitante
-                ? `<button type="button" id="btnVirarBarbeiroModal" class="auth-aba" style="color:#4ade80;border-color:rgba(74,222,128,0.45);">💈 Virar Barbeiro (R$ 25,90 / 30 dias)</button>`
+                ? `<button type="button" id="btnVirarBarbeiroModal" class="auth-aba" style="color:#4ade80;border-color:rgba(74,222,128,0.45);">💈 Virar Barbeiro (R$ ${valorTxt} / 30 dias)</button>`
                 : ''
             }
             <div class="conta-linha-dupla">

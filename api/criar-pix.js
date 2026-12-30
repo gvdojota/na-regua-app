@@ -1,4 +1,38 @@
-const VALOR_MENSALIDADE = 25.90;
+const admin = require('firebase-admin');
+
+const VALOR_PADRAO = 25.90;
+
+function initFirebaseAdmin() {
+  if (admin.apps.length) return admin.firestore();
+
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY || process.env.FIREBASE_SERVICE_ACCOUNT;
+  if (!raw) {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT_KEY não configurado na Vercel.');
+  }
+
+  const serviceAccount = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount)
+  });
+
+  return admin.firestore();
+}
+
+async function obterValorPlanoBarbeiro() {
+  try {
+    const db = initFirebaseAdmin();
+    const snap = await db.collection('config').doc('planos').get();
+    if (snap.exists) {
+      const v = Number(snap.data()?.valorBarbeiro);
+      if (Number.isFinite(v) && v >= 1) {
+        return Number(v.toFixed(2));
+      }
+    }
+  } catch (err) {
+    console.warn('Usando valor padrão (falha ao ler config/planos):', err.message);
+  }
+  return VALOR_PADRAO;
+}
 
 function normalizarId(valor) {
   return String(valor || '')
@@ -10,7 +44,6 @@ function normalizarId(valor) {
 }
 
 module.exports = async function handler(req, res) {
-  // Libera CORS para o GitHub Pages conseguir chamar a API da Vercel
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -36,6 +69,7 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ erro: 'Dados incompletos (uid, email, nomeBarbearia).' });
     }
 
+    const valorMensalidade = await obterValorPlanoBarbeiro();
     const host = req.headers.host;
     const webhookUrl = `https://${host}/api/webhook`;
 
@@ -47,7 +81,7 @@ module.exports = async function handler(req, res) {
         'X-Idempotency-Key': `${uid}-${Date.now()}`
       },
       body: JSON.stringify({
-        transaction_amount: VALOR_MENSALIDADE,
+        transaction_amount: valorMensalidade,
         description: `Na Régua · Plano Barbeiro 30 dias (${idBarb})`,
         payment_method_id: 'pix',
         payer: {
@@ -76,6 +110,7 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({
       paymentId: dados.id,
       status: dados.status,
+      valor: valorMensalidade,
       qrCodeBase64: tx.qr_code_base64 || '',
       copiaECola: tx.qr_code || ''
     });
