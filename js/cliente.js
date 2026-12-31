@@ -48,6 +48,11 @@
   }
 
   function obterBarbeariaSelecionada() {
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const daUrl = String(params.get('id') || params.get('barbearia') || '').trim().toLowerCase();
+      if (daUrl) return daUrl;
+    } catch (_) {}
     return String(lerJson(CHAVE_BARBEARIA_ID, '') || '').trim().toLowerCase();
   }
 
@@ -143,21 +148,36 @@
   }
 
   function obterBarbeiros() {
+    const mapa = new Map();
     const contas = window.NaReguaCorpo?.lerContas?.() || [];
-    const deContas = contas
-      .filter((c) => c && c.perfil === 'barbeiro')
-      .map((c) => ({
-        id: String(c.barbeiroId || c.id || '').trim().toLowerCase(),
-        nome: c.barbearia || c.nome || c.usuario || 'Barbeiro',
-        expiraEm: Number(c.expiraEm) || 0,
-        suspensa: Boolean(c.suspensa) || (Number(c.expiraEm) > 0 && Date.now() >= Number(c.expiraEm))
-      }))
-      .filter((b) => b.id);
-
-    if (deContas.length) return deContas;
+    contas
+      .filter((c) => c && String(c.perfil || '').toLowerCase() === 'barbeiro')
+      .forEach((c) => {
+        const id = String(c.barbeiroId || c.id || c.usuario || '').trim().toLowerCase();
+        if (!id || mapa.has(id)) return;
+        mapa.set(id, {
+          id,
+          nome: c.barbearia || c.nome || c.usuario || 'Barbeiro',
+          expiraEm: Number(c.expiraEm) || 0,
+          suspensa: Boolean(c.suspensa) || (Number(c.expiraEm) > 0 && Date.now() >= Number(c.expiraEm))
+        });
+      });
 
     const publicas = lerJson('naregua_lojas_publicas_v1', []);
-    return (Array.isArray(publicas) ? publicas : []).filter((b) => b && b.id);
+    (Array.isArray(publicas) ? publicas : []).forEach((b) => {
+      if (!b || !b.id) return;
+      const id = String(b.id).trim().toLowerCase();
+      if (!mapa.has(id)) {
+        mapa.set(id, {
+          id,
+          nome: b.nome || id,
+          expiraEm: Number(b.expiraEm) || 0,
+          suspensa: Boolean(b.suspensa) || (Number(b.expiraEm) > 0 && Date.now() >= Number(b.expiraEm))
+        });
+      }
+    });
+
+    return Array.from(mapa.values());
   }
 
   function formatarMoeda(v) {
@@ -971,6 +991,7 @@
   });
   document.addEventListener(EVENTO_FILA, renderizarCliente);
   document.addEventListener('naregua:estado-alterado', renderizarCliente);
+  document.addEventListener('naregua:lojas-atualizadas', renderizarCliente);
   document.addEventListener('naregua:id-barbearia-confirmado', renderizarCliente);
   document.addEventListener('naregua:pix-atualizado', renderizarCliente);
 

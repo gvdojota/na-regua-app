@@ -95,7 +95,14 @@
         .filter(Boolean);
       return candidatos.includes(id);
     });
-    if (!conta) return false;
+    if (!conta) {
+      const publicas = lerJson('naregua_lojas_publicas_v1', []);
+      const pub = (Array.isArray(publicas) ? publicas : []).find(
+        (b) => b && String(b.id || '').trim().toLowerCase() === id
+      );
+      if (!pub) return false;
+      return Boolean(pub.suspensa) || (Number(pub.expiraEm) > 0 && Date.now() >= Number(pub.expiraEm));
+    }
     return Boolean(conta.suspensa) || (Number(conta.expiraEm) > 0 && Date.now() >= Number(conta.expiraEm));
   }
 

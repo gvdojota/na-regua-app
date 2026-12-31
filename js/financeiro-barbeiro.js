@@ -8,6 +8,7 @@
   let filtroTipo = 'todos';
   let clienteExpandidoId = null;
   let filaHistorico = Promise.resolve();
+  let verificandoAlertas = false;
 
   function lerJson(chave, fallback) {
     if (window.NaReguaDB?.lerCacheLocal) {
@@ -221,54 +222,60 @@
   }
 
   function verificarAlertasVencimento(barbeiroId, aberta = true) {
-    const id = normId(barbeiroId);
-    const planos = obterClientesPlanos(id);
-    if (!planos.length) return;
+    if (verificandoAlertas) return;
+    verificandoAlertas = true;
+    try {
+      const id = normId(barbeiroId);
+      const planos = obterClientesPlanos(id);
+      if (!planos.length) return;
 
-    const hojeChave = new Date().toISOString().slice(0, 10);
-    const enviados = lerJson(CHAVE_ALERTAS_ENVIADOS, {});
-    let alterou = false;
+      const hojeChave = new Date().toISOString().slice(0, 10);
+      const enviados = lerJson(CHAVE_ALERTAS_ENVIADOS, {});
+      let alterou = false;
 
-    planos.forEach((p) => {
-      const resumo = obterResumoCliente(id, p.nome, aberta, p.cpf);
-      if (!resumo || !resumo.emAlerta5Dias) return;
+      planos.forEach((p) => {
+        const resumo = obterResumoCliente(id, p.nome, aberta, p.cpf);
+        if (!resumo || !resumo.emAlerta5Dias) return;
 
-      const chaveUnica = `${id}_${p.id}_${hojeChave}`;
-      if (enviados[chaveUnica]) return;
+        const chaveUnica = `${id}_${p.id}_${hojeChave}`;
+        if (enviados[chaveUnica]) return;
 
-      const textoDias =
-        resumo.vencimento.diasRestantes === 0
-          ? 'vence HOJE'
-          : `faltam ${resumo.vencimento.diasRestantes} dia(s)`;
+        const textoDias =
+          resumo.vencimento.diasRestantes === 0
+            ? 'vence HOJE'
+            : `faltam ${resumo.vencimento.diasRestantes} dia(s)`;
 
-      const valorFmt = formatarMoeda(resumo.totalPendente);
-      const detalheSaldo =
-        resumo.totalPendente > 0
-          ? `Saldo em aberto: ${valorFmt} (${resumo.pendentes.length} corte(s)).`
-          : 'Lembrete de renovação do Clube Mensalista.';
+        const valorFmt = formatarMoeda(resumo.totalPendente);
+        const detalheSaldo =
+          resumo.totalPendente > 0
+            ? `Saldo em aberto: ${valorFmt} (${resumo.pendentes.length} corte(s)).`
+            : 'Lembrete de renovação do Clube Mensalista.';
 
-      window.NaReguaCorpo?.enviarNotificacao?.({
-        destinoPerfil: 'barbeiro',
-        barbeiroId: id,
-        titulo: `⏰ Clube Mensalista: ${resumo.nome}`,
-        mensagem: `${textoDias} (${resumo.vencimento.label}). ${detalheSaldo}`,
-        tipo: 'padrao'
+        window.NaReguaCorpo?.enviarNotificacao?.({
+          destinoPerfil: 'barbeiro',
+          barbeiroId: id,
+          titulo: `⏰ Clube Mensalista: ${resumo.nome}`,
+          mensagem: `${textoDias} (${resumo.vencimento.label}). ${detalheSaldo}`,
+          tipo: 'padrao'
+        });
+
+        window.NaReguaCorpo?.enviarNotificacao?.({
+          destinoPerfil: 'cliente',
+          destinoUsuario: resumo.usuario || normNome(resumo.nome),
+          barbeiroId: id,
+          titulo: '⏰ Seu Clube Mensalista vence em breve',
+          mensagem: `${textoDias} para o acerto na barbearia (${resumo.vencimento.label}). ${detalheSaldo}`,
+          tipo: 'padrao'
+        });
+
+        enviados[chaveUnica] = Date.now();
+        alterou = true;
       });
 
-      window.NaReguaCorpo?.enviarNotificacao?.({
-        destinoPerfil: 'cliente',
-        destinoUsuario: resumo.usuario || normNome(resumo.nome),
-        barbeiroId: id,
-        titulo: '⏰ Seu Clube Mensalista vence em breve',
-        mensagem: `${textoDias} para o acerto na barbearia (${resumo.vencimento.label}). ${detalheSaldo}`,
-        tipo: 'padrao'
-      });
-
-      enviados[chaveUnica] = Date.now();
-      alterou = true;
-    });
-
-    if (alterou) salvarJson(CHAVE_ALERTAS_ENVIADOS, enviados);
+      if (alterou) salvarJson(CHAVE_ALERTAS_ENVIADOS, enviados);
+    } finally {
+      verificandoAlertas = false;
+    }
   }
 
   function calcularResumoFinanceiro(barbeiroId, periodo, aberta) {

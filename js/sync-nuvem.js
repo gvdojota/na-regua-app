@@ -56,6 +56,7 @@
   let quotaEsgotada = false;
   let unsubUsuarios = null;
   let fonteUsuariosAtiva = false;
+  let usuariosBloqueado = false;
 
   const listenersAtivos = new Map();
   const chavesBloqueadas = new Set();
@@ -152,8 +153,16 @@
       return;
     }
     if (err.code === 'permission-denied') {
-      chavesBloqueadas.add(chave);
-      pararListener(chave);
+      if (chave === 'usuarios') {
+        usuariosBloqueado = true;
+        if (unsubUsuarios) {
+          try { unsubUsuarios(); } catch (_) {}
+          unsubUsuarios = null;
+        }
+      } else {
+        chavesBloqueadas.add(chave);
+        pararListener(chave);
+      }
       console.warn('Permissão negada no Firestore para:', chave);
       return;
     }
@@ -218,11 +227,12 @@
       setItemOriginal.call(localStorage, 'naregua_lojas_publicas_v1', serializada);
       aplicandoDaNuvem = false;
       subirParaNuvem('naregua_lojas_publicas_v1', serializada);
+      document.dispatchEvent(new CustomEvent('naregua:lojas-atualizadas'));
     } catch (_) {}
   }
 
   async function forcarSyncContas() {
-    if (!usuarioAutenticado || quotaEsgotada) return;
+    if (quotaEsgotada || usuariosBloqueado) return;
     try {
       const snap = await db.collection('usuarios').get();
       const contasDaNuvem = snap.docs.map((doc) => ({
@@ -329,7 +339,7 @@
   }
 
   function iniciarListenerUsuarios() {
-    if (unsubUsuarios || !usuarioAutenticado || quotaEsgotada) return;
+    if (unsubUsuarios || quotaEsgotada || usuariosBloqueado) return;
     unsubUsuarios = db.collection('usuarios').onSnapshot(
       (snapshot) => {
         fonteUsuariosAtiva = true;
@@ -356,27 +366,18 @@
   }
 
   sincronizarListenersPorSessao();
-  if (usuarioAutenticado) {
-    iniciarListenerUsuarios();
-    forcarSyncContas();
-  }
+  iniciarListenerUsuarios();
+  forcarSyncContas();
 
   if (auth) {
     auth.onAuthStateChanged((user) => {
       usuarioAutenticado = user || null;
       chavesBloqueadas.clear();
+      usuariosBloqueado = false;
       sincronizarListenersPorSessao();
 
-      if (usuarioAutenticado) {
-        iniciarListenerUsuarios();
-        forcarSyncContas();
-      } else {
-        if (unsubUsuarios) {
-          try { unsubUsuarios(); } catch (_) {}
-          unsubUsuarios = null;
-        }
-        fonteUsuariosAtiva = false;
-      }
+      iniciarListenerUsuarios();
+      forcarSyncContas();
 
       document.dispatchEvent(
         new CustomEvent('naregua:auth-alterado', { detail: { user: usuarioAutenticado } })

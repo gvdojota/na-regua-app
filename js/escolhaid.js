@@ -42,6 +42,16 @@
         });
       });
 
+    const publicas = lerJson('naregua_lojas_publicas_v1', []);
+    (Array.isArray(publicas) ? publicas : []).forEach((b) => {
+      const id = normalizar(b?.id);
+      if (!id || mapa.has(id)) return;
+      mapa.set(id, {
+        id,
+        nome: String(b.nome || id).trim()
+      });
+    });
+
     return Array.from(mapa.values());
   }
 
