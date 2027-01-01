@@ -232,7 +232,7 @@
   }
 
   async function forcarSyncContas() {
-    if (quotaEsgotada || usuariosBloqueado) return;
+    if (!usuarioAutenticado || quotaEsgotada || usuariosBloqueado) return;
     try {
       const snap = await db.collection('usuarios').get();
       const contasDaNuvem = snap.docs.map((doc) => ({
@@ -339,7 +339,7 @@
   }
 
   function iniciarListenerUsuarios() {
-    if (unsubUsuarios || quotaEsgotada || usuariosBloqueado) return;
+    if (!usuarioAutenticado || unsubUsuarios || quotaEsgotada || usuariosBloqueado) return;
     unsubUsuarios = db.collection('usuarios').onSnapshot(
       (snapshot) => {
         fonteUsuariosAtiva = true;
@@ -366,8 +366,10 @@
   }
 
   sincronizarListenersPorSessao();
-  iniciarListenerUsuarios();
-  forcarSyncContas();
+  if (usuarioAutenticado) {
+    iniciarListenerUsuarios();
+    forcarSyncContas();
+  }
 
   if (auth) {
     auth.onAuthStateChanged((user) => {
@@ -376,8 +378,14 @@
       usuariosBloqueado = false;
       sincronizarListenersPorSessao();
 
-      iniciarListenerUsuarios();
-      forcarSyncContas();
+      if (usuarioAutenticado) {
+        iniciarListenerUsuarios();
+        forcarSyncContas();
+      } else if (unsubUsuarios) {
+        try { unsubUsuarios(); } catch (_) {}
+        unsubUsuarios = null;
+        fonteUsuariosAtiva = false;
+      }
 
       document.dispatchEvent(
         new CustomEvent('naregua:auth-alterado', { detail: { user: usuarioAutenticado } })
